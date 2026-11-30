@@ -14,7 +14,7 @@ export const isNumberWrapper = (value: unknown): value is NumberWrapper =>
 const circledNumbers = '⓪①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊳㊴㊵㊶㊷㊸㊹㊺㊻㊼㊽㊾㊿'
 const numberToken = `[0-9a-zA-Z零一二三四五六七八九十百千万亿${circledNumbers}]+`
 export const numberPrefixPattern = new RegExp(
-  `(\\(${numberToken}\\)|（${numberToken}）|${numberToken})([.、]?) $`,
+  `(\\(${numberToken}\\)|（${numberToken}）|${numberToken})(?:\\.([1-9][0-9]*)|([.、]?)) $`,
 )
 
 export const isNumberSuffix = (value: unknown): value is NumberSuffix =>

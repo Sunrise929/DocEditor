@@ -9,6 +9,8 @@ import PageMarginsDialog from './PageMarginsDialog.vue'
 import WordTableTools from './WordTableTools.vue'
 import WordCellAlignment from './WordCellAlignment.vue'
 import WordCellLines from './WordCellLines.vue'
+import WordParagraphAlignment from './WordParagraphAlignment.vue'
+import type { ParagraphAlignment, ParagraphAlignmentState } from '../WordEditor/paragraphAlignment'
 import type { CellLine, CellLineState } from '../WordEditor/cellLines'
 import { parseFontSize } from '../WordEditor/blockFontSize'
 import type { TableCellAlignment, TableCellAlignmentState } from '../WordEditor/documentTable'
@@ -27,6 +29,7 @@ const panelPinned = defineModel<boolean>('panelPinned', { default: true })
 const props = defineProps<{
   sectionStatus: SectionStatus
   blockStyle: DocumentBlockStyle | null
+  paragraphAlignment: ParagraphAlignmentState
   fontSize: number | null
   canSetFontSize: boolean
   canInsertTable: boolean
@@ -40,6 +43,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   sectionAction: [action: SectionAction]
   blockStyleSelect: [style: DocumentBlockStyle]
+  paragraphAlign: [alignment: ParagraphAlignment]
   fontSizeSelect: [size: number, focusEditor: boolean]
   inlineFormatToggle: [format: InlineFormat]
   pageOrientationSelect: [orientation: PageOrientation]
@@ -307,6 +311,12 @@ onBeforeUnmount(clearSingleClickTimer)
               </div>
             </div>
             <span class="word-ribbon-group-title">字体</span>
+          </section>
+          <section class="word-ribbon-group" aria-label="段落">
+            <div class="word-ribbon-group-content">
+              <WordParagraphAlignment :state="paragraphAlignment" @align="emit('paragraphAlign', $event)" />
+            </div>
+            <span class="word-ribbon-group-title">段落</span>
           </section>
           <WordTableTools
             :disabled="!canInsertTable"

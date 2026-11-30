@@ -238,9 +238,11 @@ const alignmentAttribute = (key: keyof TableCellAlignment, property: string, all
   },
   renderHTML: (attributes: Record<string, unknown>) => {
     const value = attributes[key]
-    const alignment = typeof value === 'string' && allowedValues.includes(value)
-      ? value : `var(--word-table-cell-${property}, ${fallback})`
-    return { style: `${property}: ${alignment}` }
+    if (typeof value !== 'string' || !allowedValues.includes(value)) {
+      return { style: `${property}: var(--word-table-cell-${property}, ${fallback})` }
+    }
+    const cellTextAlignment = key === 'textAlign' ? `; --word-table-cell-text-align: ${value}` : ''
+    return { style: `${property}: ${value}${cellTextAlignment}` }
   },
 })
 

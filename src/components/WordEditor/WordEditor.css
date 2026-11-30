@@ -116,12 +116,23 @@
   left: 0;
   transform: translateX(min(var(--word-number-offset), calc(-100% - var(--word-number-gap))));
   white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
 }
 
-[data-heading-number]::before {
-  content: attr(data-number-label);
+[data-number-text] {
+  display: inline-block;
+  min-width: 0.75ch;
+  cursor: text;
+  outline: none;
+}
+
+[data-number-editing] [data-number-text] {
+  background: #e9f1fd;
+  outline: 1px solid #185abd;
+  border-radius: 2px;
+}
+
+[data-number-editing] [aria-invalid="true"] {
+  outline-color: #b42318;
 }
 
 [data-page-content] div:has(> table[data-document-table]) {

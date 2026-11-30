@@ -44,6 +44,11 @@ import {
 } from './documentTable'
 import { inlineFormatCommands, type InlineFormat, type InlineFormatState } from './inlineFormatting'
 import { readLocalDocument } from './localDocument'
+import { finishNumberEditing } from './numberMarkerView'
+import {
+  BlockAlignment, readParagraphAlignment, setParagraphAlignment as alignParagraphs,
+  type ParagraphAlignment, type ParagraphAlignmentState,
+} from './paragraphAlignment'
 import {
   cellAtPosition, cellTextBox, readTableRuler, resizeTableColumns, resizeTableColumnsFromPixels,
   type ColumnResizeTarget, type TableRulerContext,
@@ -62,6 +67,7 @@ defineOptions({ name: 'WordEditor' })
 const emit = defineEmits<{
   sectionChange: [status: SectionStatus]
   blockStyleChange: [style: DocumentBlockStyle | null]
+  paragraphAlignmentChange: [state: ParagraphAlignmentState]
   blockFontSizeChange: [size: number | null, available: boolean]
   inlineFormatsChange: [formats: InlineFormatState]
   pageOrientationChange: [orientation: PageOrientation]
@@ -179,6 +185,7 @@ const syncBlockStyle = ({ state }: Editor) => {
   const { type, attrs } = $head.parent
   const { size, available } = readSelectionFontSize(state)
   emit('blockFontSizeChange', size, available)
+  emit('paragraphAlignmentChange', readParagraphAlignment(state))
   const style = type.name === 'heading' && isHeadingLevel(attrs.level)
     ? attrs.level
     : type.name === 'paragraph' ? 'paragraph' : null
@@ -892,6 +899,7 @@ const editor = useEditor({
     DocumentHeading,
     HeadingNumber,
     BlockIndentation,
+    BlockAlignment,
     DocumentNumbering,
     BlockFontSize,
     InlineTextStyle,
@@ -1010,10 +1018,20 @@ const setBlockStyle = (style: DocumentBlockStyle) => {
     const formatting = {
       ...readIndent(block),
       fontSize: parseFontSize(block.attrs.fontSize),
+      textAlign: block.attrs.textAlign,
     }
     const attrs = style === 'paragraph' ? formatting : { ...formatting, level: style }
     view.dispatch(state.tr.setNodeMarkup($head.before(), target, attrs).scrollIntoView())
   }
+  view.focus()
+}
+
+const setParagraphAlignment = (alignment: ParagraphAlignment) => {
+  const instance = editor.value
+  if (!instance) return
+  const { state, view } = instance
+  const tr = alignParagraphs(state, alignment)
+  if (tr.docChanged) view.dispatch(closeHistory(tr))
   view.focus()
 }
 
@@ -1294,7 +1312,12 @@ const redo = () => {
   return editor.value?.chain().focus().redo().run() ?? false
 }
 
-const getJSON = () => editor.value?.getJSON()
+const getJSON = () => {
+  const instance = editor.value
+  if (!instance) return
+  finishNumberEditing(instance.view)
+  return instance.getJSON()
+}
 
 const syncSection = (instance: Editor) => {
   const section = currentSection(instance)
@@ -1394,7 +1417,7 @@ const toggleInlineFormat = (format: InlineFormat) => {
 }
 
 defineExpose({
-  getJSON, undo, redo, runSectionAction, setBlockStyle, setBlockFontSize, toggleInlineFormat,
+  getJSON, undo, redo, runSectionAction, setBlockStyle, setBlockFontSize, setParagraphAlignment, toggleInlineFormat,
   setCurrentPageOrientation, setCurrentPageMargins, insertTable,
   toggleTableNumbered, showTableBorders, showTableColumnSettings, alignTableCells, setTableCellLine,
 })

@@ -16,6 +16,9 @@ import { writeLocalDocument } from './components/WordEditor/localDocument'
 import { DEFAULT_PAGE_MARGINS, type PageMargins, type PageOrientation } from './components/WordEditor/pageGeometry'
 import type { SectionAction, SectionStatus } from './components/WordEditor/documentSections'
 import type { TableSize } from './components/WordEditor/tableSize'
+import {
+  defaultParagraphAlignment, type ParagraphAlignment, type ParagraphAlignmentState,
+} from './components/WordEditor/paragraphAlignment'
 
 type WordEditorApi = {
   runSectionAction: (action: SectionAction) => void
@@ -23,6 +26,7 @@ type WordEditorApi = {
   undo: () => boolean
   redo: () => boolean
   setBlockStyle: (style: DocumentBlockStyle) => void
+  setParagraphAlignment: (alignment: ParagraphAlignment) => void
   setBlockFontSize: (size: number, focusEditor: boolean) => void
   toggleInlineFormat: (format: InlineFormat) => void
   setCurrentPageOrientation: (orientation: PageOrientation) => void
@@ -41,6 +45,7 @@ const showRulers = ref(true)
 const showTableGridlines = ref(true)
 const ribbonPanelPinned = ref(true)
 const blockStyle = ref<DocumentBlockStyle | null>('paragraph')
+const paragraphAlignment = ref<ParagraphAlignmentState>({ available: true, alignment: defaultParagraphAlignment })
 const blockFontSize = ref<number | null>(null)
 const canSetFontSize = ref(true)
 const canInsertTable = ref(true)
@@ -89,6 +94,7 @@ const saveDocument = () => {
         v-model:panel-pinned="ribbonPanelPinned"
         :section-status="sectionStatus"
         :block-style="blockStyle"
+        :paragraph-alignment="paragraphAlignment"
         :font-size="blockFontSize"
         :can-set-font-size="canSetFontSize"
         :can-insert-table="canInsertTable"
@@ -100,6 +106,7 @@ const saveDocument = () => {
         :page-margins="pageMargins"
         @section-action="wordEditor?.runSectionAction($event)"
         @block-style-select="wordEditor?.setBlockStyle($event)"
+        @paragraph-align="wordEditor?.setParagraphAlignment($event)"
         @font-size-select="(size, focusEditor) => wordEditor?.setBlockFontSize(size, focusEditor)"
         @inline-format-toggle="wordEditor?.toggleInlineFormat($event)"
         @page-orientation-select="wordEditor?.setCurrentPageOrientation($event)"
@@ -118,6 +125,7 @@ const saveDocument = () => {
         :ribbon-panel-pinned="ribbonPanelPinned"
         @section-change="sectionStatus = $event"
         @block-style-change="blockStyle = $event"
+        @paragraph-alignment-change="paragraphAlignment = $event"
         @block-font-size-change="syncFontSize"
         @inline-formats-change="Object.assign(inlineFormats, $event)"
         @page-orientation-change="pageOrientation = $event"
