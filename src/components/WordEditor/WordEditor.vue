@@ -47,6 +47,7 @@ import {
 import { inlineFormatCommands, type InlineFormat, type InlineFormatState } from './inlineFormatting'
 import { readLocalDocument } from './localDocument'
 import { finishNumberEditing } from './numberMarkerView'
+import { ParagraphEndMarkers } from './paragraphEndMarkers'
 import {
   BlockAlignment, readParagraphAlignment, setParagraphAlignment as alignParagraphs,
   type ParagraphAlignment, type ParagraphAlignmentState,
@@ -912,6 +913,7 @@ const editor = useEditor({
     Superscript,
     Subscript,
     NumberedParagraph,
+    ParagraphEndMarkers,
     OrderedList.extend({ addInputRules: () => [] }),
     TableKit.configure({
       table: false,

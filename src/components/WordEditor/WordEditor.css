@@ -37,6 +37,28 @@
   outline: none;
 }
 
+.word-paragraph-end {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0;
+  vertical-align: baseline;
+  pointer-events: none;
+  user-select: none;
+}
+
+.word-paragraph-end::after {
+  position: absolute;
+  inset-inline-start: 2px;
+  bottom: -0.2em;
+  color: #a3a8b0;
+  font-size: 0.8em;
+  line-height: 1;
+  transform: scale(0.85);
+  transform-origin: left bottom;
+  content: "↵";
+}
+
 [data-comment-thread] {
   background: #fff0b9;
 }
@@ -241,6 +263,10 @@ table[data-document-table] {
 
   .is-cell-alignment-visible [data-document-table] :is(td, th)::before {
     content: none;
+  }
+
+  .word-paragraph-end {
+    display: none;
   }
 
   .document-workspace {
