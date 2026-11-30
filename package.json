@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tiptap/extension-subscript": "^3.34.0",
+    "@tiptap/extension-superscript": "^3.34.0",
     "@tiptap/extension-table": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
     "@tiptap/vue-3": "^3.34.0",

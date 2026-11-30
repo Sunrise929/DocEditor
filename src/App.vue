@@ -56,7 +56,9 @@ const tableNumbered = ref<boolean | null>(null)
 const tableSplitDisabledReason = ref<string | null>(null)
 const tableCellLine = ref<CellLineState>({ available: false, line: null, canRemove: false })
 const tableCellAlignment = ref<TableCellAlignmentState>({ available: false, alignment: null })
-const inlineFormats = reactive<InlineFormatState>({ bold: false, italic: false, underline: false })
+const inlineFormats = reactive<InlineFormatState>({
+  bold: false, italic: false, underline: false, superscript: false, subscript: false,
+})
 const pageOrientation = ref<PageOrientation>('portrait')
 const pageMargins = ref<PageMargins>({ ...DEFAULT_PAGE_MARGINS })
 

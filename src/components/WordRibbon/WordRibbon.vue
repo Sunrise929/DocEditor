@@ -83,6 +83,8 @@ const inlineFormatButtons = [
   { format: 'bold', symbol: 'B', label: '加粗' },
   { format: 'italic', symbol: 'I', label: '斜体' },
   { format: 'underline', symbol: 'U', label: '下划线' },
+  { format: 'superscript', symbol: 'x²', label: '上标' },
+  { format: 'subscript', symbol: 'x₂', label: '下标' },
 ] as const
 const fontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72]
 const fontSizeControl = ref<HTMLElement | null>(null)

@@ -2,6 +2,8 @@
 import { Extension, findParentNodeClosestToPos, mergeAttributes, Node as TiptapNode, type Attributes, type Editor } from '@tiptap/core'
 import { CodeBlock } from '@tiptap/extension-code-block'
 import { OrderedList } from '@tiptap/extension-list'
+import Subscript from '@tiptap/extension-subscript'
+import Superscript from '@tiptap/extension-superscript'
 import { TableKit } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
 import { closeHistory } from '@tiptap/pm/history'
@@ -216,6 +218,8 @@ const syncInlineFormats = (instance: Editor) => {
     bold: instance.isActive('bold'),
     italic: instance.isActive('italic'),
     underline: instance.isActive('underline'),
+    superscript: instance.isActive('superscript'),
+    subscript: instance.isActive('subscript'),
   })
 }
 
@@ -905,6 +909,8 @@ const DocumentCodeBlock = CodeBlock.extend({
 const editor = useEditor({
   extensions: [
     StarterKit.configure({ document: false, paragraph: false, heading: false, codeBlock: false, orderedList: false }),
+    Superscript,
+    Subscript,
     NumberedParagraph,
     OrderedList.extend({ addInputRules: () => [] }),
     TableKit.configure({
