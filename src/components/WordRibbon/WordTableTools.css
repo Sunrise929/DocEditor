@@ -33,6 +33,16 @@
   gap: 4px;
 }
 
+.word-table-structure-icon {
+  width: 36px;
+  height: 30px;
+  color: #394150;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
 .word-table-numbered-button.el-button.is-active {
   background: #e9f1fd;
   color: #185abd;

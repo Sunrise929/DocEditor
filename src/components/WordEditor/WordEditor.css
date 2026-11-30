@@ -178,6 +178,43 @@ table[data-document-table] {
   background: var(--table-cell-selection);
 }
 
+.is-cell-alignment-visible [data-document-table] :is(td, th) {
+  position: relative;
+}
+
+.is-cell-alignment-visible [data-document-table] :is(td, th)::before {
+  position: absolute;
+  top: var(--cell-alignment-y, 2px);
+  left: var(--cell-alignment-x, 2px);
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 0.12em;
+  background-color: #cdcdcd;
+  transform: translate(var(--cell-alignment-shift-x, 0%), var(--cell-alignment-shift-y, 0%));
+  pointer-events: none;
+  content: "";
+}
+
+.is-cell-alignment-visible [data-cell-text-align="center"] {
+  --cell-alignment-x: 50%;
+  --cell-alignment-shift-x: -50%;
+}
+
+.is-cell-alignment-visible [data-cell-text-align="right"] {
+  --cell-alignment-x: calc(100% - 2px);
+  --cell-alignment-shift-x: -100%;
+}
+
+.is-cell-alignment-visible [data-cell-vertical-align="middle"] {
+  --cell-alignment-y: 50%;
+  --cell-alignment-shift-y: -50%;
+}
+
+.is-cell-alignment-visible [data-cell-vertical-align="bottom"] {
+  --cell-alignment-y: calc(100% - 2px);
+  --cell-alignment-shift-y: -100%;
+}
+
 .word-pagination-measure {
   position: fixed;
   inset: 0 auto auto 0;
@@ -200,6 +237,10 @@ table[data-document-table] {
 
   .word-editor-canvas {
     min-width: 0;
+  }
+
+  .is-cell-alignment-visible [data-document-table] :is(td, th)::before {
+    content: none;
   }
 
   .document-workspace {

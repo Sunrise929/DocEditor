@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { ElAlert, ElButton, ElDialog, ElInputNumber, ElPopover } from 'element-plus'
+import { ElAlert, ElButton, ElDialog, ElDropdown, ElDropdownItem, ElDropdownMenu, ElInputNumber, ElPopover } from 'element-plus'
 import 'element-plus/es/components/alert/style/css'
 import 'element-plus/es/components/button/style/css'
 import 'element-plus/es/components/dialog/style/css'
+import 'element-plus/es/components/dropdown/style/css'
 import 'element-plus/es/components/input-number/style/css'
 import 'element-plus/es/components/popover/style/css'
 import { reactive, ref, useId, watch } from 'vue'
 import WordTableBorderTools from './WordTableBorderTools.vue'
 import { isValidTableSize, MAX_TABLE_CELLS, type TableSize } from '../WordEditor/tableSize'
+import type { TableStructureAction } from '../WordEditor/tableStructure'
 
 const props = withDefaults(defineProps<{
   disabled: boolean
   insertOnly?: boolean
   numbered?: boolean | null
+  splitDisabledReason?: string | null
 }>(), {
   numbered: null,
 })
@@ -21,6 +24,7 @@ const emit = defineEmits<{
   toggleNumbered: []
   columnSettings: []
   openBorders: []
+  structureAction: [action: TableStructureAction]
 }>()
 const gridRows = 8
 const gridCols = 10
@@ -116,6 +120,10 @@ const finishDialog = () => {
   pendingSize = undefined
   if (size) emit('insert', size)
   else trigger.value?.ref?.focus({ preventScroll: true })
+}
+
+const mergeWithNeighbor = (action: unknown) => {
+  if (action === 'merge-above' || action === 'merge-below') emit('structureAction', action)
 }
 </script>
 
@@ -218,6 +226,45 @@ const finishDialog = () => {
           :disabled="numbered === null"
           @open-borders="emit('openBorders')"
         />
+        <span :title="splitDisabledReason ?? undefined">
+          <ElButton
+            text
+            class="word-page-setup-button"
+            :disabled="numbered === null || Boolean(splitDisabledReason)"
+            @mousedown.prevent
+            @click="emit('structureAction', 'split')"
+          >
+            <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M5 4h22v8H5zM5 20h22v8H5zM13 4v8m6-8v8m-6 8v8m6-8v8" />
+              <path d="M3 16h26" stroke-dasharray="2 3" />
+            </svg>
+            <span>拆分表格</span>
+          </ElButton>
+        </span>
+        <ElDropdown
+          trigger="click"
+          placement="bottom-start"
+          :show-arrow="false"
+          :disabled="numbered === null"
+          @command="mergeWithNeighbor"
+        >
+          <ElButton text class="word-page-setup-button" :disabled="numbered === null" @mousedown.prevent>
+            <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M5 4h22v24H5zM5 12h22M5 20h22M13 4v8m6-8v8m-6 8v8m6-8v8" />
+              <path d="m13 16 3 2 3-2" />
+            </svg>
+            <span class="word-page-setup-label">
+              合并表格
+              <span class="word-style-chevron" aria-hidden="true" />
+            </span>
+          </ElButton>
+          <template #dropdown>
+            <ElDropdownMenu>
+              <ElDropdownItem command="merge-above" @mousedown.prevent>与上方表格合并</ElDropdownItem>
+              <ElDropdownItem command="merge-below" @mousedown.prevent>与下方表格合并</ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
       </template>
     </div>
     <span class="word-ribbon-group-title">表格</span>

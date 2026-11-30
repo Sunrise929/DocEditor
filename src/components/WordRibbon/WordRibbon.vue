@@ -19,11 +19,13 @@ import type { InlineFormat, InlineFormatState } from '../WordEditor/inlineFormat
 import { pageDimensions, samePageMargins, type PageMargins, type PageOrientation } from '../WordEditor/pageGeometry'
 import type { SectionAction, SectionStatus } from '../WordEditor/documentSections'
 import type { TableSize } from '../WordEditor/tableSize'
+import type { TableStructureAction } from '../WordEditor/tableStructure'
 
 defineOptions({ name: 'WordRibbon' })
 
 const showRulers = defineModel<boolean>('showRulers', { default: true })
 const showTableGridlines = defineModel<boolean>('showTableGridlines', { required: true })
+const showCellAlignment = defineModel<boolean>('showCellAlignment', { default: false })
 const panelPinned = defineModel<boolean>('panelPinned', { default: true })
 
 const props = defineProps<{
@@ -34,6 +36,7 @@ const props = defineProps<{
   canSetFontSize: boolean
   canInsertTable: boolean
   tableNumbered: boolean | null
+  tableSplitDisabledReason: string | null
   tableCellAlignment: TableCellAlignmentState
   tableCellLine: CellLineState
   inlineFormats: InlineFormatState
@@ -49,6 +52,7 @@ const emit = defineEmits<{
   pageOrientationSelect: [orientation: PageOrientation]
   pageMarginsSelect: [margins: PageMargins]
   tableInsert: [size: TableSize]
+  tableStructureAction: [action: TableStructureAction]
   tableNumberedToggle: []
   tableColumnSettings: []
   tableBordersOpen: []
@@ -321,14 +325,20 @@ onBeforeUnmount(clearSingleClickTimer)
           <WordTableTools
             :disabled="!canInsertTable"
             :numbered="tableNumbered"
+            :split-disabled-reason="tableSplitDisabledReason"
             @insert="emit('tableInsert', $event)"
             @toggle-numbered="emit('tableNumberedToggle')"
             @column-settings="emit('tableColumnSettings')"
             @open-borders="emit('tableBordersOpen')"
+            @structure-action="emit('tableStructureAction', $event)"
           />
           <section class="word-ribbon-group" aria-label="单元格">
             <div class="word-ribbon-group-content">
-              <WordCellAlignment :state="tableCellAlignment" @align="emit('tableCellAlign', $event)" />
+              <WordCellAlignment
+                v-model:show-cell-alignment="showCellAlignment"
+                :state="tableCellAlignment"
+                @align="emit('tableCellAlign', $event)"
+              />
             </div>
             <span class="word-ribbon-group-title">单元格</span>
           </section>

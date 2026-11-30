@@ -1,4 +1,7 @@
 .word-ribbon {
+  --word-cell-line-button-height: 24px;
+  --word-cell-line-row-gap: 4px;
+
   position: sticky;
   z-index: 20;
   top: 42px;

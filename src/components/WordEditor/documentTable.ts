@@ -242,7 +242,7 @@ const alignmentAttribute = (key: keyof TableCellAlignment, property: string, all
       return { style: `${property}: var(--word-table-cell-${property}, ${fallback})` }
     }
     const cellTextAlignment = key === 'textAlign' ? `; --word-table-cell-text-align: ${value}` : ''
-    return { style: `${property}: ${value}${cellTextAlignment}` }
+    return { [`data-cell-${property}`]: value, style: `${property}: ${value}${cellTextAlignment}` }
   },
 })
 

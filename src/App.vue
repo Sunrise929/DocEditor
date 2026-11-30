@@ -16,6 +16,7 @@ import { writeLocalDocument } from './components/WordEditor/localDocument'
 import { DEFAULT_PAGE_MARGINS, type PageMargins, type PageOrientation } from './components/WordEditor/pageGeometry'
 import type { SectionAction, SectionStatus } from './components/WordEditor/documentSections'
 import type { TableSize } from './components/WordEditor/tableSize'
+import type { TableStructureAction } from './components/WordEditor/tableStructure'
 import {
   defaultParagraphAlignment, type ParagraphAlignment, type ParagraphAlignmentState,
 } from './components/WordEditor/paragraphAlignment'
@@ -32,6 +33,7 @@ type WordEditorApi = {
   setCurrentPageOrientation: (orientation: PageOrientation) => void
   setCurrentPageMargins: (margins: PageMargins) => void
   insertTable: (size: TableSize) => void
+  runTableStructureAction: (action: TableStructureAction) => void
   toggleTableNumbered: () => void
   showTableColumnSettings: () => void
   alignTableCells: (alignment: TableCellAlignment) => void
@@ -43,6 +45,7 @@ const sectionStatus = ref<SectionStatus>({ number: 1, name: '', total: 1, canSpl
 const wordEditor = ref<WordEditorApi | null>(null)
 const showRulers = ref(true)
 const showTableGridlines = ref(true)
+const showCellAlignment = ref(false)
 const ribbonPanelPinned = ref(true)
 const blockStyle = ref<DocumentBlockStyle | null>('paragraph')
 const paragraphAlignment = ref<ParagraphAlignmentState>({ available: true, alignment: defaultParagraphAlignment })
@@ -50,6 +53,7 @@ const blockFontSize = ref<number | null>(null)
 const canSetFontSize = ref(true)
 const canInsertTable = ref(true)
 const tableNumbered = ref<boolean | null>(null)
+const tableSplitDisabledReason = ref<string | null>(null)
 const tableCellLine = ref<CellLineState>({ available: false, line: null, canRemove: false })
 const tableCellAlignment = ref<TableCellAlignmentState>({ available: false, alignment: null })
 const inlineFormats = reactive<InlineFormatState>({ bold: false, italic: false, underline: false })
@@ -91,6 +95,7 @@ const saveDocument = () => {
       <WordRibbon
         v-model:show-rulers="showRulers"
         v-model:show-table-gridlines="showTableGridlines"
+        v-model:show-cell-alignment="showCellAlignment"
         v-model:panel-pinned="ribbonPanelPinned"
         :section-status="sectionStatus"
         :block-style="blockStyle"
@@ -99,6 +104,7 @@ const saveDocument = () => {
         :can-set-font-size="canSetFontSize"
         :can-insert-table="canInsertTable"
         :table-numbered="tableNumbered"
+        :table-split-disabled-reason="tableSplitDisabledReason"
         :table-cell-alignment="tableCellAlignment"
         :table-cell-line="tableCellLine"
         :inline-formats="inlineFormats"
@@ -112,6 +118,7 @@ const saveDocument = () => {
         @page-orientation-select="wordEditor?.setCurrentPageOrientation($event)"
         @page-margins-select="wordEditor?.setCurrentPageMargins($event)"
         @table-insert="wordEditor?.insertTable($event)"
+        @table-structure-action="wordEditor?.runTableStructureAction($event)"
         @table-numbered-toggle="wordEditor?.toggleTableNumbered()"
         @table-column-settings="wordEditor?.showTableColumnSettings()"
         @table-borders-open="wordEditor?.showTableBorders()"
@@ -122,6 +129,7 @@ const saveDocument = () => {
         ref="wordEditor"
         :show-rulers="showRulers"
         :show-table-gridlines="showTableGridlines"
+        :show-cell-alignment="showCellAlignment"
         :ribbon-panel-pinned="ribbonPanelPinned"
         @section-change="sectionStatus = $event"
         @block-style-change="blockStyle = $event"
@@ -132,6 +140,7 @@ const saveDocument = () => {
         @page-margins-change="pageMargins = $event"
         @table-insertion-availability-change="canInsertTable = $event"
         @table-numbered-change="tableNumbered = $event"
+        @table-split-disabled-reason-change="tableSplitDisabledReason = $event"
         @table-cell-alignment-change="tableCellAlignment = $event"
         @table-cell-line-change="tableCellLine = $event"
       />

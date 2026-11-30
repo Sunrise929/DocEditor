@@ -88,7 +88,7 @@ const gridlinesLabel = computed(() => showTableGridlines.value ? '隐藏网格�
 .word-cell-lines {
   display: grid;
   grid-template-columns: repeat(4, 28px);
-  gap: 4px 2px;
+  gap: var(--word-cell-line-row-gap, 4px) 2px;
 }
 
 .word-cell-line-control {
@@ -97,6 +97,7 @@ const gridlinesLabel = computed(() => showTableGridlines.value ? '隐藏网格�
 
 .word-cell-line-button.el-button {
   width: 100%;
+  height: var(--word-cell-line-button-height, 24px);
   margin: 0;
   padding: 0;
 }

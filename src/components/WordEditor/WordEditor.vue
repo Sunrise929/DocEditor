@@ -6,7 +6,7 @@ import { TableKit } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
 import { closeHistory } from '@tiptap/pm/history'
 import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { Plugin, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
+import { Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { CellSelection } from '@tiptap/pm/tables'
 import { canJoin } from '@tiptap/pm/transform'
 import { ElButton, ElDialog, ElInput, ElMessage } from 'element-plus'
@@ -57,6 +57,9 @@ import { readTableBorders, sameTableBorders, type TableBorders } from './tableBo
 import type { TableColumnLayout, TableColumnSettings } from './tableColumnLayout'
 import { isValidTableSize, type TableSize } from './tableSize'
 import {
+  mergeTable, planTableSplit, readTableSplitDisabledReason, splitTable, type TableSplit, type TableStructureAction,
+} from './tableStructure'
+import {
   DEFAULT_PAGE_MARGINS, fitPageMargins, marginValue, pageContentWidthCm, pageDimensions,
   readPageMargins, readPageOrientation, samePageMargins, validPageMargins, type PageMargins, type PageOrientation,
 } from './pageGeometry'
@@ -74,6 +77,7 @@ const emit = defineEmits<{
   pageMarginsChange: [margins: PageMargins]
   tableInsertionAvailabilityChange: [available: boolean]
   tableNumberedChange: [numbered: boolean | null]
+  tableSplitDisabledReasonChange: [reason: string | null]
   tableCellAlignmentChange: [state: TableCellAlignmentState]
   tableCellLineChange: [state: CellLineState]
 }>()
@@ -81,10 +85,12 @@ const emit = defineEmits<{
 const props = withDefaults(defineProps<{
   showRulers?: boolean
   showTableGridlines?: boolean
+  showCellAlignment?: boolean
   ribbonPanelPinned?: boolean
 }>(), {
   showRulers: true,
   showTableGridlines: true,
+  showCellAlignment: false,
   ribbonPanelPinned: true,
 })
 
@@ -110,6 +116,10 @@ const tableBordersDialog = ref<InstanceType<typeof TableBordersDialog> | null>(n
 let tableBordersTarget: { position: number; node: ProseMirrorNode } | null = null
 const tableColumnDialog = ref<InstanceType<typeof TableColumnSettingsDialog> | null>(null)
 let tableColumnTarget: { position: number; node: ProseMirrorNode; settings: TableColumnSettings } | null = null
+const tableSplitDialogOpen = ref(false)
+const pendingTableSplit = shallowRef<TableSplit | null>(null)
+let tableSplitChoice: boolean | null = null
+const tableStructureHistory = new PluginKey<Transaction | null>('tableStructureHistory')
 const tableRuler = shallowRef<TableRulerContext | null>(null)
 type RulerPage = {
   number: number
@@ -285,6 +295,7 @@ const syncTableTools = (instance: Editor) => {
   emit('tableCellLineChange', readCellLineState(state.selection))
   emit('tableInsertionAvailabilityChange', !table)
   emit('tableNumberedChange', table ? table.node.attrs.isNumbered === true : null)
+  emit('tableSplitDisabledReasonChange', table ? readTableSplitDisabledReason(state) : null)
   refreshTableRuler()
 }
 
@@ -490,7 +501,16 @@ const Pagination = Extension.create({
 
   addProseMirrorPlugins() {
     return [
-      new Plugin({
+      new Plugin<Transaction | null>({
+        key: tableStructureHistory,
+        state: {
+          init: () => null,
+          apply(transaction, origin) {
+            if (transaction.getMeta(tableStructureHistory)) return transaction
+            if (!transaction.docChanged || transaction.getMeta('appendedTransaction') === origin) return origin
+            return null
+          },
+        },
         view(editorView) {
           const dirtyPages = new Set<number>()
           const backwardFlowPages = new Set<number>()
@@ -501,6 +521,9 @@ const Pagination = Extension.create({
           const dispatchPagination = (
             transaction: Parameters<typeof editorView.dispatch>[0],
           ) => {
+            // Reflow from a table edit belongs to the same undo event.
+            const origin = tableStructureHistory.getState(editorView.state)
+            if (origin) transaction.setMeta('appendedTransaction', origin)
             internalDispatch = true
             try {
               editorView.dispatch(transaction)
@@ -1304,6 +1327,61 @@ const closeTableColumnSettings = () => {
   if (instance && !instance.isDestroyed) instance.view.focus()
 }
 
+const applyTableStructure = (instance: Editor, result: Transaction | string) => {
+  if (typeof result === 'string') {
+    ElMessage.warning({ message: result, grouping: true })
+  } else {
+    instance.view.dispatch(closeHistory(result).setMeta(tableStructureHistory, true).scrollIntoView())
+  }
+  instance.view.focus()
+}
+
+const runTableStructureAction = (action: TableStructureAction) => {
+  const instance = editor.value
+  if (!instance || pendingTableSplit.value) return
+  const { state } = instance
+
+  if (action !== 'split') {
+    applyTableStructure(instance, mergeTable(state, action === 'merge-above' ? -1 : 1))
+    return
+  }
+
+  const plan = planTableSplit(state)
+  if (typeof plan === 'string') applyTableStructure(instance, plan)
+  else if (!plan.headers.length) applyTableStructure(instance, splitTable(state, plan, false))
+  else {
+    pendingTableSplit.value = plan
+    tableSplitDialogOpen.value = true
+  }
+}
+
+const confirmTableSplit = (copyHeaders: boolean) => {
+  if (copyHeaders && !pendingTableSplit.value?.canCopyHeaders) return
+  tableSplitChoice = copyHeaders
+  tableSplitDialogOpen.value = false
+}
+
+const finishTableSplit = () => {
+  const instance = editor.value
+  const pending = pendingTableSplit.value
+  const copyHeaders = tableSplitChoice
+  pendingTableSplit.value = null
+  tableSplitChoice = null
+  if (!instance || instance.isDestroyed) return
+  if (!pending || copyHeaders === null) {
+    instance.view.focus()
+    return
+  }
+
+  const plan = planTableSplit(instance.state)
+  if (typeof plan === 'string' || plan.table.node !== pending.table.node
+      || plan.boundary - plan.table.pos !== pending.boundary - pending.table.pos) {
+    applyTableStructure(instance, '表格或拆分位置已发生变化，请重新选择拆分位置。')
+    return
+  }
+  applyTableStructure(instance, splitTable(instance.state, plan, copyHeaders))
+}
+
 const undo = () => {
   return editor.value?.chain().focus().undo().run() ?? false
 }
@@ -1420,6 +1498,7 @@ defineExpose({
   getJSON, undo, redo, runSectionAction, setBlockStyle, setBlockFontSize, setParagraphAlignment, toggleInlineFormat,
   setCurrentPageOrientation, setCurrentPageMargins, insertTable,
   toggleTableNumbered, showTableBorders, showTableColumnSettings, alignTableCells, setTableCellLine,
+  runTableStructureAction,
 })
 </script>
 
@@ -1429,6 +1508,7 @@ defineExpose({
     :class="{
       'is-ribbon-panel-pinned': ribbonPanelPinned,
       'is-table-gridlines-hidden': !showTableGridlines,
+      'is-cell-alignment-visible': showCellAlignment,
       'has-comment-lane': commentLaneVisible,
     }"
     :style="{
@@ -1485,6 +1565,27 @@ defineExpose({
       </template>
     </ElDialog>
     <TableBordersDialog ref="tableBordersDialog" :apply="applyTableBorders" @closed="closeTableBorders" />
+    <ElDialog
+      v-model="tableSplitDialogOpen"
+      title="拆分表格"
+      width="min(460px, calc(100vw - 32px))"
+      align-center
+      append-to-body
+      :close-on-click-modal="false"
+      @closed="finishTableSplit"
+    >
+      <p v-if="pendingTableSplit?.canCopyHeaders">
+        是否将上方表格的 {{ pendingTableSplit.headers.length }} 行表头复制到下方表格顶部？
+      </p>
+      <p v-else>有单元格纵向跨过表头行和普通行。请先拆开这些单元格，才能复制表头。</p>
+      <template #footer>
+        <ElButton @click="tableSplitDialogOpen = false">取消</ElButton>
+        <ElButton @click="confirmTableSplit(false)">直接拆分</ElButton>
+        <ElButton type="primary" :disabled="!pendingTableSplit?.canCopyHeaders" @click="confirmTableSplit(true)">
+          复制表头并拆分
+        </ElButton>
+      </template>
+    </ElDialog>
     <TableColumnSettingsDialog
       ref="tableColumnDialog"
       :apply="applyTableColumnSettings"
