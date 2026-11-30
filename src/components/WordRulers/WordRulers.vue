@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowReactive, shallowRef } from 'vue'
 import { MIN_CONTENT_HEIGHT_MM, MIN_CONTENT_WIDTH_MM, type PageMargins } from '../WordEditor/pageGeometry'
+import { MIN_SUBJECT_WIDTH, pixelsToCentimeters, subjectWidthForLayout, tableSubjectIndex } from '../WordEditor/tableColumnLayout'
 import { resizeAdjacentColumns, type TableRulerContext } from '../WordEditor/tableRuler'
 import { adjustCellIndent, adjustIndent, type IndentHandle, type ParagraphIndent } from './paragraphIndent'
 
@@ -174,13 +175,27 @@ const adjustedTableIndent = (context: TableRulerContext, deltaCm: number, precis
   return Math.max(0, Math.min(maxIndent, next))
 }
 
-const tableIndentPreview = (coordinate: number) => {
+const tableIndentShift = computed(() => {
   const drag = tableDrag.value
-  if (drag?.index !== 0) return coordinate
-  const { edges, indentLeft } = drag.context
-  const right = edges.at(-1)!
-  const width = right - edges[0]!
-  return width > 0 ? coordinate + (right - coordinate) / width * (drag.indentLeft - indentLeft) * 10 : coordinate
+  if (drag?.index !== 0) return null
+  const { edges, indentLeft, table } = drag.context
+  const widths = drag.context.widths.map(pixelsToCentimeters)
+  const subject = tableSubjectIndex(table.attrs.isNumbered === true, widths.length) ?? 0
+  const pageWidth = (props.pageWidth - props.margins.marginLeft - props.margins.marginRight) / 10
+  const next = Math.max(MIN_SUBJECT_WIDTH, subjectWidthForLayout({ widths, indentLeft: drag.indentLeft }, pageWidth, subject))
+  return {
+    start: edges[subject]!,
+    end: edges[subject + 1]!,
+    indent: (drag.indentLeft - indentLeft) * 10,
+    width: drag.indentLeft === indentLeft ? 0 : (next - widths[subject]!) * 10,
+  }
+})
+
+const tableIndentPreview = (coordinate: number) => {
+  const shift = tableIndentShift.value
+  if (!shift) return coordinate
+  const fraction = Math.max(0, Math.min(1, (coordinate - shift.start) / (shift.end - shift.start)))
+  return coordinate + shift.indent + shift.width * fraction
 }
 
 const tableEdge = (index: number) => {

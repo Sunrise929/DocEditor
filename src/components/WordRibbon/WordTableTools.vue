@@ -10,11 +10,13 @@ import { reactive, ref, useId, watch } from 'vue'
 import WordTableBorderTools from './WordTableBorderTools.vue'
 import { isValidTableSize, MAX_TABLE_CELLS, type TableSize } from '../WordEditor/tableSize'
 import type { TableStructureAction } from '../WordEditor/tableStructure'
+import type { TableClipboardAction } from '../WordEditor/tableClipboard'
 
 const props = withDefaults(defineProps<{
   disabled: boolean
   insertOnly?: boolean
   numbered?: boolean | null
+  pasteDisabledReason?: string | null
   splitDisabledReason?: string | null
 }>(), {
   numbered: null,
@@ -25,7 +27,15 @@ const emit = defineEmits<{
   columnSettings: []
   openBorders: []
   structureAction: [action: TableStructureAction]
+  clipboardAction: [action: TableClipboardAction]
 }>()
+const clipboardButtons = [
+  { action: 'copy', label: '复制表格', path: 'M5 11H3V3h8v2m-4 2h10v10H7zM7 11h10m-6-4v10' },
+  { action: 'cut', label: '剪切表格', path: 'M8 8 16 16M8 12l8-8M6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm0 6a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z' },
+  { action: 'paste', label: '粘贴表格', path: 'M6 5H4v12h6m2-12h2v2M6 3h6v4H6zm4 6h7v8h-7zm0 4h7m-3.5-4v8' },
+] as const
+const clipboardDisabledReason = (action: TableClipboardAction) => action === 'paste'
+  ? props.pasteDisabledReason : props.numbered === null ? '请将光标放在要操作的表格内' : null
 const gridRows = 8
 const gridCols = 10
 const pickerId = useId()
@@ -265,6 +275,24 @@ const mergeWithNeighbor = (action: unknown) => {
             </ElDropdownMenu>
           </template>
         </ElDropdown>
+        <div class="word-table-clipboard-controls" role="group" aria-label="表格剪贴板">
+          <span
+            v-for="{ action, label, path } in clipboardButtons"
+            :key="action"
+            :title="clipboardDisabledReason(action) ?? label"
+          >
+            <ElButton
+              text
+              class="word-table-clipboard-button"
+              :disabled="Boolean(clipboardDisabledReason(action))"
+              @mousedown.prevent
+              @click="emit('clipboardAction', action)"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path :d="path" /></svg>
+              {{ label }}
+            </ElButton>
+          </span>
+        </div>
       </template>
     </div>
     <span class="word-ribbon-group-title">表格</span>

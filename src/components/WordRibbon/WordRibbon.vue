@@ -20,6 +20,7 @@ import { pageDimensions, samePageMargins, type PageMargins, type PageOrientation
 import type { SectionAction, SectionStatus } from '../WordEditor/documentSections'
 import type { TableSize } from '../WordEditor/tableSize'
 import type { TableStructureAction } from '../WordEditor/tableStructure'
+import type { TableClipboardAction } from '../WordEditor/tableClipboard'
 
 defineOptions({ name: 'WordRibbon' })
 
@@ -36,6 +37,7 @@ const props = defineProps<{
   canSetFontSize: boolean
   canInsertTable: boolean
   tableNumbered: boolean | null
+  tablePasteDisabledReason: string | null
   tableSplitDisabledReason: string | null
   tableCellAlignment: TableCellAlignmentState
   tableCellLine: CellLineState
@@ -53,6 +55,7 @@ const emit = defineEmits<{
   pageMarginsSelect: [margins: PageMargins]
   tableInsert: [size: TableSize]
   tableStructureAction: [action: TableStructureAction]
+  tableClipboardAction: [action: TableClipboardAction]
   tableNumberedToggle: []
   tableColumnSettings: []
   tableBordersOpen: []
@@ -327,12 +330,14 @@ onBeforeUnmount(clearSingleClickTimer)
           <WordTableTools
             :disabled="!canInsertTable"
             :numbered="tableNumbered"
+            :paste-disabled-reason="tablePasteDisabledReason"
             :split-disabled-reason="tableSplitDisabledReason"
             @insert="emit('tableInsert', $event)"
             @toggle-numbered="emit('tableNumberedToggle')"
             @column-settings="emit('tableColumnSettings')"
             @open-borders="emit('tableBordersOpen')"
             @structure-action="emit('tableStructureAction', $event)"
+            @clipboard-action="emit('tableClipboardAction', $event)"
           />
           <section class="word-ribbon-group" aria-label="单元格">
             <div class="word-ribbon-group-content">

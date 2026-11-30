@@ -1,15 +1,18 @@
-import { forEachDocumentPage } from './documentSections'
+import { forEachDocumentPage, pageAtPosition } from './documentSections'
 import { Extension, findParentNodeClosestToPos, mergeAttributes, type Attributes, type CommandProps } from '@tiptap/core'
 import { Table, TableCell, TableRow, TableView } from '@tiptap/extension-table'
 import { isHistoryTransaction } from '@tiptap/pm/history'
 import type { DOMOutputSpec, Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { NodeSelection, Plugin, PluginKey, type Command, type Selection } from '@tiptap/pm/state'
 import { CellSelection, cellAround, mergeCells, selectedRect, splitCell, TableMap } from '@tiptap/pm/tables'
+import { Mapping } from '@tiptap/pm/transform'
 
 import { cellLineAttribute } from './cellLines'
 import { readTableHeaderRows, toggleTableHeaderRows } from './tableHeaderRows'
 import { pageContentWidthCm } from './pageGeometry'
-import { COLUMN_WIDTH_TOLERANCE, setTableColumnWidths } from './tableColumnLayout'
+import {
+  COLUMN_WIDTH_TOLERANCE, MIN_SUBJECT_WIDTH, setTableColumnWidths, subjectWidthForLayout, tableSubjectIndex, tableWidthCm,
+} from './tableColumnLayout'
 import { defaultTableBorders, parseTableBorders, readTableBorders, tableBorderCss, tableBorderPlugin } from './tableBorders'
 
 export const MIN_TABLE_COLUMN_WIDTH = 18
@@ -25,11 +28,9 @@ export const readTableRowHeight = (value: unknown) => {
 }
 
 const tableLayout = (node: ProseMirrorNode) => {
-  const indent = `min(${readTableIndent(node.attrs.indentLeft)}cm, 100%)`
   return {
     'table-layout': 'fixed',
-    'margin-left': indent,
-    width: `calc(100% - ${indent})`,
+    'margin-left': `${readTableIndent(node.attrs.indentLeft)}cm`,
     'min-width': '0',
     ...tableBorderCss(node.attrs.borders),
   }
@@ -48,19 +49,43 @@ export const readTableColumnWidths = (node: ProseMirrorNode) => {
   return widths
 }
 
-export const effectiveTableColumnWidths = (node: ProseMirrorNode) => {
-  const widths = readTableColumnWidths(node)
+const fillMissingColumnWidths = (widths: readonly number[]) => {
   const fixed = widths.filter(width => width > 0)
-  const fixedWidth = fixed.reduce((sum, width) => sum + width, 0)
+  const fixedWidth = tableWidthCm(fixed)
   const autoWidth = fixed.length ? fixedWidth / fixed.length : 1
   return widths.map(width => width || autoWidth)
 }
 
-// Treat saved column widths as proportions when the page's available width changes.
-export const tableColumnFractions = (node: ProseMirrorNode) => {
-  const widths = effectiveTableColumnWidths(node)
-  const total = widths.reduce((sum, width) => sum + width, 0)
-  return widths.map(width => width / total)
+export const effectiveTableColumnWidths = (node: ProseMirrorNode) =>
+  fillMissingColumnWidths(readTableColumnWidths(node))
+
+export const tableColumnWidthsForPage = (node: ProseMirrorNode, pageWidth: number, stored = readTableColumnWidths(node)) => {
+  if (!stored.length) return stored
+
+  const indentLeft = readTableIndent(node.attrs.indentLeft)
+  const widths = stored.every(width => width === 0)
+    ? stored.map(() => Math.max(0.01, (pageWidth - indentLeft) / stored.length))
+    : fillMissingColumnWidths(stored)
+  const subject = tableSubjectIndex(node.attrs.isNumbered === true, widths.length) ?? 0
+  const adjusted = Math.max(MIN_SUBJECT_WIDTH, subjectWidthForLayout({ widths, indentLeft }, pageWidth, subject))
+  const existing = stored[subject]!
+  widths[subject] = existing >= MIN_SUBJECT_WIDTH && Math.abs(existing - adjusted) < COLUMN_WIDTH_TOLERANCE
+    ? existing : adjusted
+  return widths
+}
+
+export const applyTableWidthsToDOM = (
+  table: HTMLTableElement,
+  widths: readonly number[],
+  colgroup = table.querySelector(':scope > colgroup'),
+) => {
+  table.style.width = `${tableWidthCm(widths)}cm`
+  if (!colgroup) return
+  widths.forEach((width, index) => {
+    const col = colgroup.children[index] as HTMLTableColElement
+    col.style.width = `${width}cm`
+    col.style.minWidth = ''
+  })
 }
 
 class DocumentTableView extends TableView {
@@ -79,11 +104,7 @@ class DocumentTableView extends TableView {
     for (const [name, value] of Object.entries(tableLayout(this.node))) {
       this.table.style.setProperty(name, value)
     }
-    tableColumnFractions(this.node).forEach((fraction, index) => {
-      const col = this.colgroup.children[index] as HTMLTableColElement
-      col.style.width = `${fraction * 100}%`
-      col.style.minWidth = ''
-    })
+    applyTableWidthsToDOM(this.table, effectiveTableColumnWidths(this.node), this.colgroup)
   }
 }
 
@@ -91,30 +112,42 @@ const normalizeWidths = new PluginKey('tableColumnWidths')
 
 const normalizeTableColumnWidths = () => {
   const checkedPages = new WeakSet<ProseMirrorNode>()
+  const checkedTableWidths = new WeakMap<ProseMirrorNode, number>()
   return new Plugin({
     key: normalizeWidths,
-    appendTransaction(transactions, _previous, state) {
+    appendTransaction(transactions, previous, state) {
       if (!transactions.some(tr => tr.docChanged || tr.getMeta(normalizeWidths))) return null
       const tr = state.tr
+      const mapping = new Mapping()
+      transactions.forEach(transaction => mapping.appendMapping(transaction.mapping))
+      const toPrevious = mapping.invert()
 
       forEachDocumentPage(state.doc, (page, pagePos) => {
         if (page.type.name !== 'page' || checkedPages.has(page)) return
         const pageWidth = pageContentWidthCm(page.attrs)
-        page.forEach((table, offset) => {
-          if (!isTable(table)) return
-          const availableWidth = pageWidth - readTableIndent(table.attrs.indentLeft)
-          if (availableWidth <= 0) return
+        page.descendants((table, offset) => {
+          if (!isTable(table)) return !table.isTextblock
+          if (checkedTableWidths.get(table) === pageWidth) return false
 
+          const position = pagePos + 1 + offset
           const stored = readTableColumnWidths(table)
-          const total = stored.reduce((sum, width) => sum + width, 0)
-          if (Math.abs(total - availableWidth) < COLUMN_WIDTH_TOLERANCE && stored.every(width => width > 0)) return
+          const oldPosition = toPrevious.mapResult(position, 1)
+          const oldTable = !oldPosition.deleted ? previous.doc.nodeAt(oldPosition.pos) : null
+          const oldPage = oldTable && pageAtPosition(previous.doc, oldPosition.pos)
+          const subject = tableSubjectIndex(table.attrs.isNumbered === true, stored.length) ?? 0
+          const layoutChanged = !oldTable || !isTable(oldTable) || !oldPage
+            || pageContentWidthCm(oldPage.node.attrs) !== pageWidth
+            || readTableIndent(oldTable.attrs.indentLeft) !== readTableIndent(table.attrs.indentLeft)
+            || readTableColumnWidths(oldTable).length !== stored.length
 
-          const widths = effectiveTableColumnWidths(table)
-          const scale = availableWidth / widths.reduce((sum, width) => sum + width, 0)
-          setTableColumnWidths(tr, pagePos + 1 + offset, table, widths.map(width => width * scale))
+          if (layoutChanged || stored.some(width => width === 0) || (stored[subject] ?? 0) < MIN_SUBJECT_WIDTH) {
+            setTableColumnWidths(tr, position, table, tableColumnWidthsForPage(table, pageWidth, stored))
+          }
+          checkedTableWidths.set(tr.doc.nodeAt(position)!, pageWidth)
+          return false
         })
+        checkedPages.add(tr.doc.nodeAt(pagePos)!)
       })
-      forEachDocumentPage(tr.doc, page => checkedPages.add(page))
       return tr.docChanged ? tr : null
     },
   })
@@ -199,10 +232,12 @@ export const DocumentTable = Table.extend({
   },
 
   renderHTML({ node, HTMLAttributes }) {
-    const columns = tableColumnFractions(node).map((fraction): DOMOutputSpec =>
-      ['col', { style: `width: ${fraction * 100}%` }],
+    const widths = effectiveTableColumnWidths(node)
+    const columns = widths.map((width): DOMOutputSpec =>
+      ['col', { style: `width: ${width}cm` }],
     )
-    const style = Object.entries(tableLayout(node)).map(([name, value]) => `${name}: ${value}`).join('; ')
+    const layout = { ...tableLayout(node), width: `${tableWidthCm(widths)}cm` }
+    const style = Object.entries(layout).map(([name, value]) => `${name}: ${value}`).join('; ')
     const table: DOMOutputSpec = [
       'table',
       mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, { style }),

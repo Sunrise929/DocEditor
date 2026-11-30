@@ -159,6 +159,7 @@
 
 [data-page-content] div:has(> table[data-document-table]) {
   overflow: auto;
+  margin-right: calc(-1 * var(--page-margin-right));
 }
 
 [data-page-content] > div:has(> table[data-document-table]) {

@@ -7,7 +7,8 @@ import 'element-plus/es/components/dialog/style/css'
 import 'element-plus/es/components/input-number/style/css'
 import { computed, ref, shallowRef, useId } from 'vue'
 import {
-  balanceColumnLayout, MIN_SUBJECT_WIDTH, COLUMN_WIDTH_TOLERANCE, type TableColumnLayout, type TableColumnSettings,
+  balanceColumnLayout, MIN_SUBJECT_WIDTH, COLUMN_WIDTH_TOLERANCE, tableWidthCm,
+  type TableColumnLayout, type TableColumnSettings,
 } from './tableColumnLayout'
 
 const props = defineProps<{ apply: (layout: TableColumnLayout) => boolean }>()
@@ -53,9 +54,14 @@ const updateLayout = (layout: TableColumnLayout) => {
   if (!current) return
   const next = balanceColumnLayout(layout, current.availableWidth, balanceIndex.value)
   if (next.widths[balanceIndex.value]! < MIN_SUBJECT_WIDTH) {
-    error.value = current.subjectIndex === null
-      ? '表格至少需要 0.20 厘米宽。请减小左缩进。' : subjectError
-    return
+    next.widths[balanceIndex.value] = MIN_SUBJECT_WIDTH
+    const oldRight = current.layout.indentLeft + tableWidthCm(current.layout.widths)
+    const newRight = next.indentLeft + tableWidthCm(next.widths)
+    if (newRight > Math.max(current.availableWidth, oldRight) + COLUMN_WIDTH_TOLERANCE) {
+      error.value = current.subjectIndex === null
+        ? '表格至少需要 0.20 厘米宽。请减小左缩进。' : subjectError
+      return
+    }
   }
   draft.value = { ...current, layout: next }
   error.value = ''
@@ -130,7 +136,7 @@ defineExpose({ show })
           :disabled="editableColumns.length === 0"
           @change="linkAll"
         >全选联动列</ElCheckbox>
-        <span>表格宽度 {{ (draft.availableWidth - draft.layout.indentLeft).toFixed(2) }} 厘米</span>
+        <span>表格宽度 {{ tableWidthCm(draft.layout.widths).toFixed(2) }} 厘米</span>
       </div>
 
       <p v-if="draft.subjectIndex === null" class="word-table-column-note">序号表的第 2 列是科目列。当前仅有一列，列宽随表格宽度调整。</p>

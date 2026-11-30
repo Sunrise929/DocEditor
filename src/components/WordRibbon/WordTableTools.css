@@ -43,6 +43,37 @@
   stroke-linejoin: round;
 }
 
+.word-table-clipboard-controls {
+  display: grid;
+  gap: 2px;
+  margin-left: 4px;
+}
+
+.word-table-clipboard-button.el-button {
+  width: 100%;
+  height: 22px;
+  justify-content: flex-start;
+  padding: 0 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.word-table-clipboard-button.el-button > span {
+  gap: 4px;
+}
+
+.word-table-clipboard-button svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .word-table-numbered-button.el-button.is-active {
   background: #e9f1fd;
   color: #185abd;

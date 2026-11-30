@@ -17,6 +17,7 @@ import { DEFAULT_PAGE_MARGINS, type PageMargins, type PageOrientation } from './
 import type { SectionAction, SectionStatus } from './components/WordEditor/documentSections'
 import type { TableSize } from './components/WordEditor/tableSize'
 import type { TableStructureAction } from './components/WordEditor/tableStructure'
+import type { TableClipboardAction } from './components/WordEditor/tableClipboard'
 import {
   defaultParagraphAlignment, type ParagraphAlignment, type ParagraphAlignmentState,
 } from './components/WordEditor/paragraphAlignment'
@@ -34,6 +35,7 @@ type WordEditorApi = {
   setCurrentPageMargins: (margins: PageMargins) => void
   insertTable: (size: TableSize) => void
   runTableStructureAction: (action: TableStructureAction) => void
+  runTableClipboardAction: (action: TableClipboardAction) => Promise<void>
   toggleTableNumbered: () => void
   showTableColumnSettings: () => void
   alignTableCells: (alignment: TableCellAlignment) => void
@@ -53,6 +55,7 @@ const blockFontSize = ref<number | null>(null)
 const canSetFontSize = ref(true)
 const canInsertTable = ref(true)
 const tableNumbered = ref<boolean | null>(null)
+const tablePasteDisabledReason = ref<string | null>('请先将光标放在要粘贴表格的位置。')
 const tableSplitDisabledReason = ref<string | null>(null)
 const tableCellLine = ref<CellLineState>({ available: false, line: null, canRemove: false })
 const tableCellAlignment = ref<TableCellAlignmentState>({ available: false, alignment: null })
@@ -106,6 +109,7 @@ const saveDocument = () => {
         :can-set-font-size="canSetFontSize"
         :can-insert-table="canInsertTable"
         :table-numbered="tableNumbered"
+        :table-paste-disabled-reason="tablePasteDisabledReason"
         :table-split-disabled-reason="tableSplitDisabledReason"
         :table-cell-alignment="tableCellAlignment"
         :table-cell-line="tableCellLine"
@@ -121,6 +125,7 @@ const saveDocument = () => {
         @page-margins-select="wordEditor?.setCurrentPageMargins($event)"
         @table-insert="wordEditor?.insertTable($event)"
         @table-structure-action="wordEditor?.runTableStructureAction($event)"
+        @table-clipboard-action="wordEditor?.runTableClipboardAction($event)"
         @table-numbered-toggle="wordEditor?.toggleTableNumbered()"
         @table-column-settings="wordEditor?.showTableColumnSettings()"
         @table-borders-open="wordEditor?.showTableBorders()"
@@ -142,6 +147,7 @@ const saveDocument = () => {
         @page-margins-change="pageMargins = $event"
         @table-insertion-availability-change="canInsertTable = $event"
         @table-numbered-change="tableNumbered = $event"
+        @table-paste-disabled-reason-change="tablePasteDisabledReason = $event"
         @table-split-disabled-reason-change="tableSplitDisabledReason = $event"
         @table-cell-alignment-change="tableCellAlignment = $event"
         @table-cell-line-change="tableCellLine = $event"

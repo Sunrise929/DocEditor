@@ -18,6 +18,15 @@ export const COLUMN_WIDTH_TOLERANCE = 1e-9
 const pixelsPerCentimeter = 96 / 2.54
 export const centimetersToPixels = (cm: number) => cm * pixelsPerCentimeter
 export const pixelsToCentimeters = (px: number) => px / pixelsPerCentimeter
+export const tableWidthCm = (widths: readonly number[]) => widths.reduce((sum, width) => sum + width, 0)
+
+export const tableSubjectIndex = (numbered: boolean, columnCount: number) =>
+  numbered ? (columnCount > 1 ? 1 : null) : 0
+
+export const subjectWidthForLayout = (layout: TableColumnLayout, pageWidth: number, subjectIndex: number) => {
+  const otherColumns = layout.widths.reduce((sum, width, index) => index === subjectIndex ? sum : sum + width, 0)
+  return pageWidth - layout.indentLeft - otherColumns
+}
 
 export const setTableColumnWidths = (
   tr: Transaction, tablePos: number, table: ProseMirrorNode, widths: readonly number[],
@@ -46,8 +55,7 @@ export const balanceColumnLayout = (
   layout: TableColumnLayout, availableWidth: number, balanceIndex: number,
 ): TableColumnLayout => {
   const widths = [...layout.widths]
-  const used = widths.reduce((total, width, index) => index === balanceIndex ? total : total + width, 0)
-  const remainder = availableWidth - layout.indentLeft - used
+  const remainder = subjectWidthForLayout(layout, availableWidth, balanceIndex)
   widths[balanceIndex] = Math.abs(remainder - MIN_SUBJECT_WIDTH) < COLUMN_WIDTH_TOLERANCE
     ? MIN_SUBJECT_WIDTH : remainder
   return { ...layout, widths }

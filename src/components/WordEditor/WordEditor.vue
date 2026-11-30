@@ -11,6 +11,7 @@ import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { CellSelection } from '@tiptap/pm/tables'
 import { canJoin } from '@tiptap/pm/transform'
+import type { EditorView } from '@tiptap/pm/view'
 import { ElButton, ElDialog, ElInput, ElMessage } from 'element-plus'
 import 'element-plus/es/components/dialog/style/css'
 import 'element-plus/es/components/input/style/css'
@@ -41,7 +42,7 @@ import {
 } from './documentNumbering'
 import {
   DocumentTable, DocumentTableCell, DocumentTableRow, PreventNestedTables,
-  readTableColumnWidths, readTableIndent, tableAtSelection,
+  applyTableWidthsToDOM, readTableColumnWidths, readTableIndent, tableAtSelection, tableColumnWidthsForPage,
   type TableCellAlignment, type TableCellAlignmentState,
 } from './documentTable'
 import { inlineFormatCommands, type InlineFormat, type InlineFormatState } from './inlineFormatting'
@@ -57,7 +58,11 @@ import {
   type ColumnResizeTarget, type TableRulerContext,
 } from './tableRuler'
 import { readTableBorders, sameTableBorders, type TableBorders } from './tableBorders'
-import type { TableColumnLayout, TableColumnSettings } from './tableColumnLayout'
+import {
+  cutWholeTable, pasteWholeTable, readTableClipboard, tableClipboard, tablePasteLocation,
+  writeTableClipboard, type TableClipboardAction,
+} from './tableClipboard'
+import { tableSubjectIndex, type TableColumnLayout, type TableColumnSettings } from './tableColumnLayout'
 import { isValidTableSize, type TableSize } from './tableSize'
 import {
   mergeTable, planTableSplit, readTableSplitDisabledReason, splitTable, type TableSplit, type TableStructureAction,
@@ -79,6 +84,7 @@ const emit = defineEmits<{
   pageOrientationChange: [orientation: PageOrientation]
   pageMarginsChange: [margins: PageMargins]
   tableInsertionAvailabilityChange: [available: boolean]
+  tablePasteDisabledReasonChange: [reason: string | null]
   tableNumberedChange: [numbered: boolean | null]
   tableSplitDisabledReasonChange: [reason: string | null]
   tableCellAlignmentChange: [state: TableCellAlignmentState]
@@ -296,9 +302,11 @@ const readCellLineState = (selection: Selection): CellLineState => {
 const syncTableTools = (instance: Editor) => {
   const { state } = instance
   const table = tableAtSelection(state.selection)
+  const pasteLocation = tablePasteLocation(state)
   emit('tableCellAlignmentChange', readTableCellAlignment(state.selection))
   emit('tableCellLineChange', readCellLineState(state.selection))
   emit('tableInsertionAvailabilityChange', !table)
+  emit('tablePasteDisabledReasonChange', typeof pasteLocation === 'string' ? pasteLocation : null)
   emit('tableNumberedChange', table ? table.node.attrs.isNumbered === true : null)
   emit('tableSplitDisabledReasonChange', table ? readTableSplitDisabledReason(state) : null)
   refreshTableRuler()
@@ -585,12 +593,17 @@ const Pagination = Extension.create({
             return element.getBoundingClientRect().height + pixels(style.marginTop) + pixels(style.marginBottom)
           }
 
-          function* candidateHeights(currentContent: HTMLElement, nextContent: HTMLElement) {
+          function* candidateHeights(
+            currentContent: HTMLElement, nextContent: HTMLElement,
+            currentPage: ProseMirrorNode, nextPage: ProseMirrorNode,
+          ) {
             const currentStyle = window.getComputedStyle(currentContent)
             const nextStyle = window.getComputedStyle(nextContent)
-            const currentWidth = currentContent.clientWidth - pixels(currentStyle.paddingLeft) - pixels(currentStyle.paddingRight)
-            const nextWidth = nextContent.clientWidth - pixels(nextStyle.paddingLeft) - pixels(nextStyle.paddingRight)
-            if (Math.abs(currentWidth - nextWidth) < 0.05) {
+            const targetWidth = pageContentWidthCm(currentPage.attrs)
+            const sameWidth = targetWidth === pageContentWidthCm(nextPage.attrs)
+            if (sameWidth && currentStyle.height === nextStyle.height
+                && currentStyle.paddingTop === nextStyle.paddingTop
+                && currentStyle.paddingBottom === nextStyle.paddingBottom) {
               for (const element of nextContent.children) yield blockHeight(element)
               return
             }
@@ -601,7 +614,25 @@ const Pagination = Extension.create({
             measure.setAttribute('aria-hidden', 'true')
             measure.style.width = `${currentContent.getBoundingClientRect().width}px`
             measure.style.padding = `0 ${currentStyle.paddingRight} 0 ${currentStyle.paddingLeft}`
-            measure.append(...Array.from(nextContent.children, element => element.cloneNode(true)))
+            for (const variable of ['--page-height', '--page-margin-top', '--page-margin-bottom', '--page-margin-right']) {
+              measure.style.setProperty(variable, currentStyle.getPropertyValue(variable))
+            }
+            measure.append(...Array.from(nextContent.children, (element, index) => {
+              const clone = element.cloneNode(true) as HTMLElement
+              const block = nextPage.maybeChild(index)
+              if (!sameWidth && block) {
+                const tables = clone.querySelectorAll<HTMLTableElement>('table[data-document-table]')
+                let i = 0
+                const fitTable = (node: ProseMirrorNode) => {
+                  if (node.type.spec.tableRole !== 'table') return !node.isTextblock
+                  const table = tables[i++]
+                  if (table) applyTableWidthsToDOM(table, tableColumnWidthsForPage(node, targetWidth))
+                  return false
+                }
+                if (tables.length && fitTable(block)) block.descendants(fitTable)
+              }
+              return clone
+            }))
             editorView.dom.after(measure)
             try {
               for (const element of measure.children) yield blockHeight(element)
@@ -739,7 +770,7 @@ const Pagination = Extension.create({
             let movingSize = 0
             let usedHeight = 0
 
-            for (const height of candidateHeights(currentContent, nextContent)) {
+            for (const height of candidateHeights(currentContent, nextContent, current.node, next.node)) {
               if (index >= next.node.childCount || usedHeight + height > availableHeight - 2) break
 
               usedHeight += height
@@ -905,6 +936,13 @@ const DocumentCodeBlock = CodeBlock.extend({
   },
 })
 
+const warnTableAction = (message: string) => ElMessage.warning({ message, grouping: true })
+
+const commitTableEdit = (view: EditorView, transaction: Transaction) => {
+  view.dispatch(closeHistory(transaction).setMeta(tableStructureHistory, true).scrollIntoView())
+  view.focus()
+}
+
 // Keep one ProseMirror instance for the whole document so 100+ pages do not
 // create 100+ independent editors, histories, and event systems.
 const editor = useEditor({
@@ -924,6 +962,7 @@ const editor = useEditor({
     DocumentTable,
     DocumentTableCell,
     DocumentTableRow,
+    tableClipboard(commitTableEdit, warnTableAction),
     PreventNestedTables,
     ProtectRuledCells,
     DocumentCodeBlock,
@@ -1298,12 +1337,10 @@ const showTableColumnSettings = () => {
   const indentLeft = readTableIndent(table.node.attrs.indentLeft)
   const widths = readTableColumnWidths(table.node)
   if (!widths.length) return
-  if (indentLeft >= availableWidth) widths.fill(0)
-
   const settings: TableColumnSettings = {
     availableWidth,
     layout: { widths, indentLeft },
-    subjectIndex: table.node.attrs.isNumbered === true ? (widths.length > 1 ? 1 : null) : 0,
+    subjectIndex: tableSubjectIndex(table.node.attrs.isNumbered === true, widths.length),
   }
   tableColumnTarget = { position: table.start - 1, node: table.node, settings }
   dialog.show(settings)
@@ -1337,11 +1374,63 @@ const closeTableColumnSettings = () => {
 
 const applyTableStructure = (instance: Editor, result: Transaction | string) => {
   if (typeof result === 'string') {
-    ElMessage.warning({ message: result, grouping: true })
+    warnTableAction(result)
+    instance.view.focus()
   } else {
-    instance.view.dispatch(closeHistory(result).setMeta(tableStructureHistory, true).scrollIntoView())
+    commitTableEdit(instance.view, result)
   }
-  instance.view.focus()
+}
+
+let clipboardBusy = false
+const runTableClipboardAction = async (action: TableClipboardAction) => {
+  const instance = editor.value
+  if (!instance || clipboardBusy) return
+  const { state, view } = instance
+  const unchanged = () => view.state.doc === state.doc && view.state.selection.eq(state.selection)
+
+  clipboardBusy = true
+  try {
+    if (action === 'paste') {
+      const location = tablePasteLocation(state)
+      if (typeof location === 'string') {
+        warnTableAction(location)
+        return
+      }
+      const table = await readTableClipboard(view)
+      if (view.isDestroyed) return
+      if (!unchanged()) {
+        warnTableAction('粘贴位置已发生变化，请重新选择位置后粘贴。')
+        return
+      }
+      if (!table) {
+        warnTableAction('剪贴板中没有可粘贴的单张表格。')
+        return
+      }
+      applyTableStructure(instance, pasteWholeTable(view.state, table))
+      return
+    }
+
+    const table = tableAtSelection(state.selection)
+    if (!table) return
+    await writeTableClipboard(view, table.node)
+    if (view.isDestroyed) return
+    if (action === 'cut') {
+      if (!unchanged()) {
+        warnTableAction('已复制表格。位置已发生变化，请回到要剪切的表格内再试一次。')
+        return
+      }
+      commitTableEdit(view, cutWholeTable(view.state, { node: table.node, pos: table.start - 1 }))
+    } else if (unchanged()) {
+      view.focus()
+    }
+    ElMessage.success({ message: action === 'copy' ? '已复制表格' : '已剪切表格', grouping: true })
+  } catch {
+    if (!view.isDestroyed) warnTableAction(action === 'paste'
+      ? '无法读取剪贴板，请允许访问剪贴板或使用粘贴快捷键。'
+      : '无法写入剪贴板，请允许访问剪贴板或使用复制、剪切快捷键。')
+  } finally {
+    clipboardBusy = false
+  }
 }
 
 const runTableStructureAction = (action: TableStructureAction) => {
@@ -1507,6 +1596,7 @@ defineExpose({
   setCurrentPageOrientation, setCurrentPageMargins, insertTable,
   toggleTableNumbered, showTableBorders, showTableColumnSettings, alignTableCells, setTableCellLine,
   runTableStructureAction,
+  runTableClipboardAction,
 })
 </script>
 
