@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Extension, findParentNodeClosestToPos, mergeAttributes, Node as TiptapNode, type Attributes, type Editor } from '@tiptap/core'
+import { Extension, findParentNodeClosestToPos, mergeAttributes, Node as TiptapNode, type Attributes, type Editor, type JSONContent } from '@tiptap/core'
 import { CodeBlock } from '@tiptap/extension-code-block'
 import { OrderedList } from '@tiptap/extension-list'
 import Subscript from '@tiptap/extension-subscript'
@@ -38,7 +38,7 @@ import {
 } from './documentNumbering'
 import {
   DocumentTable, DocumentTableCell, DocumentTableRow, PreventNestedTables,
-  applyTableWidthsToDOM, readTableColumnWidths, readTableIndent, tableAtSelection, tableColumnWidthsForPage,
+  applyTableWidthsToDOM, preserveImportedColumnWidths, readTableColumnWidths, readTableIndent, tableAtSelection, tableColumnWidthsForPage,
   type TableCellAlignment, type TableCellAlignmentState,
 } from './documentTable'
 import { inlineFormatCommands, type InlineFormat, type InlineFormatState } from './inlineFormatting'
@@ -705,7 +705,7 @@ const Pagination = Extension.create({
               const pageType = editorView.state.schema.nodes.page
               if (!pageType) return false
 
-              const newPage = pageType.create(fitPageMargins(pageMarginsFromNode(current.node), 'portrait'), movingContent)
+              const newPage = pageType.create(current.node.attrs, movingContent)
               shiftQueuedPages(pageIndex, 1)
               const pagePosition = transaction.mapping.map(current.pos + current.node.nodeSize)
               transaction.insert(pagePosition, newPage)
@@ -1453,6 +1453,26 @@ const getJSON = () => {
   return instance.getJSON()
 }
 
+const replaceDocument = (content: JSONContent) => {
+  const instance = editor.value
+  if (!instance) return false
+  const previous = instance.state.doc
+  const applied = instance.chain()
+    .command(({ tr }) => {
+      closeHistory(tr).setMeta(preserveImportedColumnWidths, true)
+      return true
+    })
+    .setContent(content, { errorOnInvalidContent: true })
+    .command(({ tr }) => {
+      tr.setSelection(Selection.atStart(tr.doc)).scrollIntoView()
+      return true
+    })
+    .run()
+  if (!applied || instance.state.doc === previous) return false
+  instance.commands.focus()
+  return true
+}
+
 const syncSection = (instance: Editor) => {
   const section = currentSection(instance)
   if (!section) return
@@ -1538,7 +1558,7 @@ const toggleInlineFormat = (format: InlineFormat) => {
 }
 
 defineExpose({
-  getJSON, undo, redo, runSectionAction, setBlockStyle, setBlockFontSize, setParagraphAlignment, toggleInlineFormat,
+  getJSON, replaceDocument, undo, redo, runSectionAction, setBlockStyle, setBlockFontSize, setParagraphAlignment, toggleInlineFormat,
   setCurrentPageOrientation, setCurrentPageMargins, insertTable,
   toggleTableNumbered, prepareTableBorders, prepareTableColumnSettings, alignTableCells, setTableCellLine,
   prepareTableSplit, mergeAdjacentTable, runTableClipboardAction, focusEditor, readSectionForRename, renameSection,

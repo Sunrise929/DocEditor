@@ -21,7 +21,7 @@ const alignmentButton = (
   return defineWordControl(name, ({ state, editor }, { labelPlacement: placement, buttonHeight }) => h(ElButton, {
     text: true,
     style: buttonHeightStyle(buttonHeight),
-    class: 'word-cell-alignment-button word-compact-control',
+    class: 'word-control-button',
     'aria-label': label,
     title: placement === 'tooltip' ? label : undefined,
     'aria-pressed': state.tableCellAlignment.alignment?.textAlign === textAlign
@@ -31,7 +31,7 @@ const alignmentButton = (
     onClick: () => editor.value?.alignTableCells({ verticalAlign, textAlign }),
   }, {
     default: () => h(ControlLabel, { label, placement }, {
-      default: () => h('span', {
+      icon: () => h('span', {
         class: 'word-cell-alignment-icon', style, 'aria-hidden': 'true',
       }, Array.from({ length: 3 }, () => h('span'))),
     }),
@@ -59,17 +59,17 @@ export const ToggleCellAlignmentButton = defineWordControl('ToggleCellAlignmentB
   return h(ElTooltip, {
     content: label, disabled: placement !== 'tooltip', placement: 'top', showAfter: 200, enterable: false,
   }, {
-    default: () => h('span', { class: 'word-cell-alignment-display-control' }, [h(ElButton, {
+    default: () => h('span', [h(ElButton, {
       text: true,
       style: buttonHeightStyle(buttonHeight),
-      class: 'word-cell-alignment-display-button word-compact-control',
+      class: 'word-control-button',
       'aria-label': '显示单元格对齐方式',
       'aria-pressed': state.showCellAlignment,
       onMousedown: preserveEditorSelection,
       onClick: () => { state.showCellAlignment = !state.showCellAlignment },
     }, {
       default: () => h(ControlLabel, { label, placement }, {
-        default: () => h('span', { class: 'word-cell-alignment-display-icon', 'aria-hidden': 'true' }),
+        icon: () => h('span', { class: 'word-cell-alignment-display-icon', 'aria-hidden': 'true' }),
       }),
     })]),
   })

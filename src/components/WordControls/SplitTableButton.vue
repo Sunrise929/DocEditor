@@ -40,7 +40,7 @@ const finish = () => {
   <span :title="state.tableSplitDisabledReason ?? (labelPlacement === 'tooltip' ? '拆分表格' : undefined)">
     <ElButton
       text
-      class="word-page-setup-button"
+      class="word-control-button"
       :style="buttonHeightStyle(buttonHeight)"
       :disabled="state.tableNumbered === null || Boolean(state.tableSplitDisabledReason)"
       @mousedown.prevent
@@ -48,10 +48,12 @@ const finish = () => {
       aria-label="拆分表格"
     >
       <ControlLabel label="拆分表格" :placement="labelPlacement">
-        <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M5 4h22v8H5zM5 20h22v8H5zM13 4v8m6-8v8m-6 8v8m6-8v8" />
-          <path d="M3 16h26" stroke-dasharray="2 3" />
-        </svg>
+        <template #icon>
+          <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M5 4h22v8H5zM5 20h22v8H5zM13 4v8m6-8v8m-6 8v8m6-8v8" />
+            <path d="M3 16h26" stroke-dasharray="2 3" />
+          </svg>
+        </template>
       </ControlLabel>
     </ElButton>
   </span>

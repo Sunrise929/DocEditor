@@ -25,16 +25,18 @@ const mergeWithNeighbor = (action: unknown) => {
     @command="mergeWithNeighbor"
   >
     <ElButton
-      text class="word-page-setup-button" :disabled="state.tableNumbered === null" @mousedown.prevent
+      text class="word-control-button" :disabled="state.tableNumbered === null" @mousedown.prevent
       :style="buttonHeightStyle(buttonHeight)"
       aria-label="合并表格"
       :title="labelPlacement === 'tooltip' ? '合并表格' : undefined"
     >
       <ControlLabel label="合并表格" :placement="labelPlacement" dropdown>
-        <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M5 4h22v24H5zM5 12h22M5 20h22M13 4v8m6-8v8m-6 8v8m6-8v8" />
-          <path d="m13 16 3 2 3-2" />
-        </svg>
+        <template #icon>
+          <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M5 4h22v24H5zM5 12h22M5 20h22M13 4v8m6-8v8m-6 8v8m6-8v8" />
+            <path d="m13 16 3 2 3-2" />
+          </svg>
+        </template>
       </ControlLabel>
     </ElButton>
     <template #dropdown>

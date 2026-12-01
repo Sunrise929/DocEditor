@@ -109,6 +109,7 @@ class DocumentTableView extends TableView {
 }
 
 const normalizeWidths = new PluginKey('tableColumnWidths')
+export const preserveImportedColumnWidths = 'preserveImportedColumnWidths'
 
 const normalizeTableColumnWidths = () => {
   const checkedPages = new WeakSet<ProseMirrorNode>()
@@ -118,6 +119,7 @@ const normalizeTableColumnWidths = () => {
     appendTransaction(transactions, previous, state) {
       if (!transactions.some(tr => tr.docChanged || tr.getMeta(normalizeWidths))) return null
       const tr = state.tr
+      const importedWidths = transactions.some(tr => tr.getMeta(preserveImportedColumnWidths))
       const mapping = new Mapping()
       transactions.forEach(transaction => mapping.appendMapping(transaction.mapping))
       const toPrevious = mapping.invert()
@@ -140,7 +142,7 @@ const normalizeTableColumnWidths = () => {
             || readTableIndent(oldTable.attrs.indentLeft) !== readTableIndent(table.attrs.indentLeft)
             || readTableColumnWidths(oldTable).length !== stored.length
 
-          if (layoutChanged || stored.some(width => width === 0) || (stored[subject] ?? 0) < MIN_SUBJECT_WIDTH) {
+          if (stored.some(width => width === 0) || (!importedWidths && (layoutChanged || (stored[subject] ?? 0) < MIN_SUBJECT_WIDTH))) {
             setTableColumnWidths(tr, position, table, tableColumnWidthsForPage(table, pageWidth, stored))
           }
           checkedTableWidths.set(tr.doc.nodeAt(position)!, pageWidth)

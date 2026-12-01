@@ -12,7 +12,7 @@ import './tableClipboardButtons.css'
 export const NumberedTableButton = defineWordControl('NumberedTableButton', ({ state, editor }, { labelPlacement: placement, buttonHeight }) => h(ElButton, {
   text: true,
   style: buttonHeightStyle(buttonHeight),
-  class: ['word-page-setup-button word-table-numbered-button', { 'is-active': state.tableNumbered }],
+  class: 'word-control-button',
   disabled: state.tableNumbered === null,
   'aria-label': '序号表',
   title: placement === 'tooltip' ? '序号表' : undefined,
@@ -21,7 +21,7 @@ export const NumberedTableButton = defineWordControl('NumberedTableButton', ({ s
   onClick: () => editor.value?.toggleTableNumbered(),
 }, {
   default: () => h(ControlLabel, { label: '序号表', placement }, {
-    default: () => h('span', { class: 'word-table-icon word-numbered-table-icon', 'aria-hidden': 'true' }, [
+    icon: () => h('span', { class: 'word-table-icon word-numbered-table-icon', 'aria-hidden': 'true' }, [
       h('span', { class: 'word-numbered-table-digits' }, [1, 2, 3].map(digit => h('span', String(digit)))),
     ]),
   }),
@@ -34,14 +34,14 @@ const clipboardButton = (name: string, action: TableClipboardAction, label: stri
     return h('span', { title: disabledReason ?? (placement === 'tooltip' ? label : undefined) }, [h(ElButton, {
       text: true,
       style: buttonHeightStyle(buttonHeight),
-      class: 'word-table-clipboard-button',
+      class: 'word-control-button word-table-clipboard-button',
       'aria-label': label,
       disabled: Boolean(disabledReason),
       onMousedown: preserveEditorSelection,
       onClick: () => editor.value?.runTableClipboardAction(action),
     }, {
       default: () => h(ControlLabel, { label, placement }, {
-        default: () => h('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }, [h('path', { d: icon })]),
+        icon: () => h('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }, [h('path', { d: icon })]),
       }),
     })])
   })

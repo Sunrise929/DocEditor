@@ -15,7 +15,12 @@ withDefaults(defineProps<{
 
 <template>
   <component :is="as" class="word-control-content" :data-label-placement="placement">
-    <slot />
+    <span v-if="$slots.icon" class="word-control-icon" aria-hidden="true">
+      <span class="word-control-icon-art">
+        <slot name="icon" />
+      </span>
+    </span>
+    <slot v-else />
     <span v-if="placement !== 'tooltip'" class="word-control-caption" aria-hidden="true">
       {{ label }}
       <span v-if="dropdown" class="word-style-chevron" />

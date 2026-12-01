@@ -1,9 +1,0 @@
-.word-table-controls {
-  gap: 4px;
-}
-
-.word-table-clipboard-controls {
-  display: grid;
-  gap: 2px;
-  margin-left: 4px;
-}

@@ -1,20 +1,6 @@
-.word-table-clipboard-button.el-button {
-  width: 100%;
-  justify-content: flex-start;
-  padding: 0 6px;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.word-table-clipboard-button.el-button:has(.word-control-content[data-label-placement="bottom"]) {
-  justify-content: center;
-  padding: 4px 6px;
-}
-
 .word-table-clipboard-button svg {
-  width: 16px;
-  height: 16px;
+  width: 36px;
+  height: 36px;
   flex: none;
   fill: none;
   stroke: currentColor;

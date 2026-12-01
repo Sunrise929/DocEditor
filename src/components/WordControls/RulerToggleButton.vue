@@ -12,7 +12,7 @@ const { state } = useWordControls()
 <template>
   <ElButton
     text
-    class="word-ruler-toggle-button"
+    class="word-control-button"
     :style="buttonHeightStyle(buttonHeight)"
     aria-label="标尺"
     :aria-pressed="state.showRulers"
@@ -21,27 +21,20 @@ const { state } = useWordControls()
     @click="state.showRulers = !state.showRulers"
   >
     <ControlLabel label="标尺" :placement="labelPlacement">
-      <svg class="word-ruler-toggle-icon" viewBox="0 0 20 16" aria-hidden="true">
-        <rect x="1.5" y="3.5" width="17" height="9" rx="1.5" />
-        <path d="M5 4v3m3-3v2m3-2v3m3-3v2" />
-      </svg>
+      <template #icon>
+        <svg class="word-ruler-toggle-icon" viewBox="0 0 20 16" aria-hidden="true">
+          <rect x="1.5" y="2.5" width="17" height="11" rx="1.5" />
+          <path d="M5 3v4m3-4v2.5m3-2.5v4m3-4v2.5" />
+        </svg>
+      </template>
     </ControlLabel>
   </ElButton>
 </template>
 
 <style scoped>
-.word-ruler-toggle-button.el-button {
-  padding: 4px 6px;
-}
-
-.word-ruler-toggle-button[aria-pressed="true"] {
-  background: #e9f1fd;
-  color: #185abd;
-}
-
 .word-ruler-toggle-icon {
-  width: 20px;
-  height: 16px;
+  width: 40px;
+  height: 36px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;

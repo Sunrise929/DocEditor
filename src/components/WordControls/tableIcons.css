@@ -39,11 +39,6 @@
   stroke-linejoin: round;
 }
 
-.word-table-numbered-button.el-button.is-active {
-  background: #e9f1fd;
-  color: #185abd;
-}
-
 .word-numbered-table-icon {
   --word-table-icon-body: linear-gradient(to right, #e3edfa 0 33.33%, #fff 33.33% 100%);
 }

@@ -133,7 +133,7 @@ const finishDialog = () => {
       <ElButton
         ref="trigger"
         text
-        class="word-page-setup-button word-table-button"
+        class="word-control-button word-table-button"
         :style="buttonHeightStyle(buttonHeight)"
         :disabled="!state.canInsertTable"
         :title="!state.canInsertTable ? '请将光标移到表格外再插入表格' : labelPlacement === 'tooltip' ? '插入表格' : undefined"
@@ -144,7 +144,9 @@ const finishDialog = () => {
         aria-label="插入表格"
       >
         <ControlLabel label="插入表格" :placement="labelPlacement" dropdown>
-          <span class="word-table-icon" aria-hidden="true" />
+          <template #icon>
+            <span class="word-table-icon" aria-hidden="true" />
+          </template>
         </ControlLabel>
       </ElButton>
     </template>

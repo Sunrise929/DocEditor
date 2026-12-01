@@ -12,6 +12,11 @@ export const buttonControlProps = {
 
 export type ButtonControlProps = ExtractPropTypes<typeof buttonControlProps>
 
-export const buttonHeightStyle = (height: number) => ({
-  height: `${isButtonHeight(height) ? height : defaultButtonHeight}px`,
-})
+export const buttonHeightStyle = (height: number) => {
+  const resolvedHeight = isButtonHeight(height) ? height : defaultButtonHeight
+  return {
+    height: `${resolvedHeight}px`,
+    '--word-control-height': resolvedHeight,
+    '--word-control-height-scale': resolvedHeight / defaultButtonHeight,
+  }
+}

@@ -29,13 +29,15 @@ const selectAction = (action: unknown) => {
 <template>
   <ElDropdown trigger="click" placement="bottom-start" @command="selectAction">
     <ElButton
-      text class="word-page-setup-button"
+      text class="word-control-button"
       :style="buttonHeightStyle(buttonHeight)"
       aria-label="分节"
       :title="labelPlacement === 'tooltip' ? '分节' : undefined"
     >
       <ControlLabel label="分节" :placement="labelPlacement" dropdown>
-        <span class="word-section-icon" aria-hidden="true" />
+        <template #icon>
+          <span class="word-section-icon" aria-hidden="true" />
+        </template>
       </ControlLabel>
     </ElButton>
     <template #dropdown>

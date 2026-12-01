@@ -52,6 +52,16 @@
   color: inherit;
 }
 
+.word-titlebar-file-button.el-button {
+  width: auto;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.word-titlebar-file-button.el-button > span {
+  gap: 5px;
+}
+
 .word-titlebar .word-titlebar-button.is-text:hover,
 .word-titlebar .word-titlebar-button.is-text:focus-visible {
   background: rgb(255 255 255 / 16%);

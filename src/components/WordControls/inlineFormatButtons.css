@@ -1,13 +1,6 @@
-.word-inline-format.el-button {
-  --el-fill-color-light: #e5e7eb;
-
-  width: 28px;
-  margin-left: 0;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 0;
-  font-size: 14px;
-  font-weight: 400;
+.word-inline-format-icon {
+  font-size: 28px;
+  line-height: 1;
 }
 
 .word-inline-format.is-bold .word-inline-format-icon {
@@ -20,12 +13,4 @@
 
 .word-inline-format.is-underline .word-inline-format-icon {
   text-decoration: underline;
-}
-
-.word-inline-format.el-button[aria-pressed="true"] {
-  --el-fill-color-light: #e9f1fd;
-
-  border-color: #c3d7f3;
-  background: #e9f1fd;
-  color: #185abd;
 }

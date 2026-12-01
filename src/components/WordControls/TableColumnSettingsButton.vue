@@ -30,7 +30,7 @@ const close = () => {
 <template>
   <ElButton
     text
-    class="word-page-setup-button word-table-column-settings-button"
+    class="word-control-button word-table-column-settings-button"
     :style="buttonHeightStyle(buttonHeight)"
     :disabled="state.tableNumbered === null"
     aria-haspopup="dialog"
@@ -40,7 +40,9 @@ const close = () => {
     :title="labelPlacement === 'tooltip' ? '列宽与缩进' : undefined"
   >
     <ControlLabel label="列宽与缩进" :placement="labelPlacement">
-      <span class="word-table-column-settings-icon" aria-hidden="true">↔</span>
+      <template #icon>
+        <span class="word-table-column-settings-icon" aria-hidden="true">↔</span>
+      </template>
     </ControlLabel>
   </ElButton>
   <TableColumnSettingsDialog ref="dialog" :apply="apply" @closed="close" />

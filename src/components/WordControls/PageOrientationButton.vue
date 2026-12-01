@@ -31,13 +31,15 @@ const selectPageOrientation = (orientation: unknown) => {
     @command="selectPageOrientation"
   >
     <ElButton
-      text class="word-page-setup-button word-orientation-button"
+      text class="word-control-button word-orientation-button"
       :style="buttonHeightStyle(buttonHeight)"
       aria-label="纸张方向"
       :title="labelPlacement === 'tooltip' ? '纸张方向' : undefined"
     >
       <ControlLabel label="纸张方向" :placement="labelPlacement" dropdown>
-        <span class="word-orientation-icon" aria-hidden="true" />
+        <template #icon>
+          <span class="word-orientation-icon" aria-hidden="true" />
+        </template>
       </ControlLabel>
     </ElButton>
     <template #dropdown>

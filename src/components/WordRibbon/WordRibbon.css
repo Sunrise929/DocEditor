@@ -1,7 +1,4 @@
 .word-ribbon {
-  --word-cell-line-button-height: 24px;
-  --word-cell-line-row-gap: 4px;
-
   position: sticky;
   z-index: 20;
   top: 42px;
@@ -93,71 +90,20 @@
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 5px 9px rgb(15 23 42 / 20%);
-  overflow: hidden;
 }
 
 .word-ribbon-panel-content {
   display: flex;
   width: 100%;
   height: 100%;
-  padding: 3px 14px 0;
-}
-
-.word-ribbon-panel .word-ribbon-panel-content:is(.is-common, .is-components) {
-  overflow: auto hidden;
-}
-
-.word-ribbon-panel-content.is-components {
   align-items: center;
   gap: 8px;
+  padding: 3px 14px 0;
+  overflow: auto hidden;
 }
 
 .word-component-control {
   flex: none;
-}
-
-.word-ribbon-panel-content.is-common > .word-ribbon-group {
-  flex: none;
-}
-
-.word-ribbon-group {
-  display: flex;
-  min-width: 92px;
-  height: 100%;
-  flex-direction: column;
-  border-right: 1px solid #dfe3e8;
-  padding: 0 12px 2px;
-}
-
-.word-ribbon-group-content {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-}
-
-.word-ribbon-group-title {
-  color: #687181;
-  font-size: 11px;
-  line-height: 14px;
-  text-align: center;
-}
-
-.word-page-setup-controls {
-  gap: 4px;
-}
-
-.word-font-controls {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-content: center;
-  gap: 4px 8px;
-}
-
-.word-inline-formats {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: 3px;
 }
 
 @media print {

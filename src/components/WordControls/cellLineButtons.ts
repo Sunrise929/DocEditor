@@ -18,8 +18,7 @@ const lineButton = (name: string, line: CellLine | null, label: string) =>
   defineWordControl(name, ({ state, editor }, { labelPlacement: placement, buttonHeight }) => withTooltip(label, placement, () => h(ElButton, {
     text: true,
     style: buttonHeightStyle(buttonHeight),
-    size: 'small',
-    class: 'word-cell-line-button word-compact-control',
+    class: 'word-control-button',
     'aria-label': label,
     'aria-pressed': line ? state.tableCellLine.line === line : undefined,
     disabled: line ? !state.tableCellLine.available : !state.tableCellLine.canRemove,
@@ -27,7 +26,7 @@ const lineButton = (name: string, line: CellLine | null, label: string) =>
     onClick: () => editor.value?.setTableCellLine(line),
   }, {
     default: () => h(ControlLabel, { label, placement }, {
-      default: () => h('span', {
+      icon: () => h('span', {
         class: ['word-cell-line-icon', !line && 'word-cell-line-remove-icon has-remove-mark'],
         style: line ? { backgroundImage: cellLineImages[line] } : undefined,
         'aria-hidden': 'true',
@@ -53,15 +52,14 @@ export const ToggleGridlinesButton = defineWordControl('ToggleGridlinesButton', 
   return withTooltip(label, placement, () => h(ElButton, {
     text: true,
     style: buttonHeightStyle(buttonHeight),
-    size: 'small',
-    class: 'word-cell-line-button word-compact-control word-table-gridline-toggle',
+    class: 'word-control-button',
     'aria-label': label,
     'aria-pressed': state.showTableGridlines,
     onMousedown: preserveEditorSelection,
     onClick: () => { state.showTableGridlines = !state.showTableGridlines },
   }, {
     default: () => h(ControlLabel, { label, placement }, {
-      default: () => h('span', {
+      icon: () => h('span', {
         class: ['word-cell-line-icon word-gridline-icon', { 'has-remove-mark': state.showTableGridlines }],
         'aria-hidden': 'true',
       }),

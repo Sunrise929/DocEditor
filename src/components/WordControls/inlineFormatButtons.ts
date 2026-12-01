@@ -11,7 +11,7 @@ const formatButton = (name: string, format: InlineFormat, label: string, symbol:
   defineWordControl(name, ({ editor, state }, { labelPlacement: placement, buttonHeight }) => h(ElButton, {
     text: true,
     style: buttonHeightStyle(buttonHeight),
-    class: ['word-inline-format word-compact-control', 'is-' + format],
+    class: ['word-control-button word-inline-format', 'is-' + format],
     'aria-label': label,
     'aria-pressed': state.inlineFormats[format],
     title: placement === 'tooltip' ? label : undefined,
@@ -19,7 +19,7 @@ const formatButton = (name: string, format: InlineFormat, label: string, symbol:
     onClick: () => editor.value?.toggleInlineFormat(format),
   }, {
     default: () => h(ControlLabel, { label, placement }, {
-      default: () => h('span', { class: 'word-inline-format-icon', 'aria-hidden': 'true' }, symbol),
+      icon: () => h('span', { class: 'word-inline-format-icon', 'aria-hidden': 'true' }, symbol),
     }),
   }))
 

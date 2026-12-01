@@ -49,13 +49,15 @@ const selectPageMargins = (command: unknown) => {
     @command="selectPageMargins"
   >
     <ElButton
-      text class="word-page-setup-button word-margins-button"
+      text class="word-control-button word-margins-button"
       :style="buttonHeightStyle(buttonHeight)"
       aria-label="页边距"
       :title="labelPlacement === 'tooltip' ? '页边距' : undefined"
     >
       <ControlLabel label="页边距" :placement="labelPlacement" dropdown>
-        <span class="word-margins-icon" aria-hidden="true"><span class="word-margins-guide" /></span>
+        <template #icon>
+          <span class="word-margins-icon" aria-hidden="true"><span class="word-margins-guide" /></span>
+        </template>
       </ControlLabel>
     </ElButton>
     <template #dropdown>

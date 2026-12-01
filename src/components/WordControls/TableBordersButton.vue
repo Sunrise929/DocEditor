@@ -29,7 +29,7 @@ const close = () => {
 <template>
   <ElButton
     text
-    class="word-page-setup-button word-table-border-button"
+    class="word-control-button word-table-border-button"
     :style="buttonHeightStyle(buttonHeight)"
     :disabled="state.tableNumbered === null"
     aria-haspopup="dialog"
@@ -39,7 +39,9 @@ const close = () => {
     :title="labelPlacement === 'tooltip' ? '表格边框' : undefined"
   >
     <ControlLabel label="表格边框" :placement="labelPlacement">
-      <span class="word-border-grid" aria-hidden="true" />
+      <template #icon>
+        <span class="word-border-grid" aria-hidden="true" />
+      </template>
     </ControlLabel>
   </ElButton>
   <TableBordersDialog ref="dialog" :apply="apply" @closed="close" />

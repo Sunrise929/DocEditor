@@ -15,7 +15,7 @@ const alignmentButton = (name: string, alignment: ParagraphAlignment, label: str
     default: () => h('span', [h(ElButton, {
       text: true,
       style: buttonHeightStyle(buttonHeight),
-      class: 'word-paragraph-alignment-button word-compact-control',
+      class: 'word-control-button',
       'aria-label': label,
       'aria-pressed': state.paragraphAlignment.alignment === alignment,
       disabled: !state.paragraphAlignment.available,
@@ -23,7 +23,7 @@ const alignmentButton = (name: string, alignment: ParagraphAlignment, label: str
       onClick: () => editor.value?.setParagraphAlignment(alignment),
     }, {
       default: () => h(ControlLabel, { label, placement }, {
-        default: () => h('span', {
+        icon: () => h('span', {
           class: ['word-paragraph-alignment-icon', 'is-' + alignment], 'aria-hidden': 'true',
         }, Array.from({ length: 4 }, () => h('span'))),
       }),
