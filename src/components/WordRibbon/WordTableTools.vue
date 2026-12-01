@@ -14,7 +14,6 @@ import type { TableClipboardAction } from '../WordEditor/tableClipboard'
 
 const props = withDefaults(defineProps<{
   disabled: boolean
-  insertOnly?: boolean
   numbered?: boolean | null
   pasteDisabledReason?: string | null
   splitDisabledReason?: string | null
@@ -169,7 +168,7 @@ const mergeWithNeighbor = (action: unknown) => {
           >
             <span class="word-table-icon" aria-hidden="true" />
             <span class="word-page-setup-label">
-              {{ insertOnly ? '插入表格' : '表格' }}
+              插入表格
               <span class="word-style-chevron" aria-hidden="true" />
             </span>
           </ElButton>
@@ -204,96 +203,94 @@ const mergeWithNeighbor = (action: unknown) => {
           </ElButton>
         </div>
       </ElPopover>
-      <template v-if="!insertOnly">
-        <ElButton
-          text
-          class="word-page-setup-button word-table-numbered-button"
-          :class="{ 'is-active': numbered }"
-          :disabled="numbered === null"
-          :aria-pressed="numbered === true"
-          @mousedown.prevent
-          @click="emit('toggleNumbered')"
-        >
-          <span class="word-table-icon word-numbered-table-icon" aria-hidden="true">
-            <span class="word-numbered-table-digits">
-              <span v-for="digit in 3" :key="digit">{{ digit }}</span>
-            </span>
+      <ElButton
+        text
+        class="word-page-setup-button word-table-numbered-button"
+        :class="{ 'is-active': numbered }"
+        :disabled="numbered === null"
+        :aria-pressed="numbered === true"
+        @mousedown.prevent
+        @click="emit('toggleNumbered')"
+      >
+        <span class="word-table-icon word-numbered-table-icon" aria-hidden="true">
+          <span class="word-numbered-table-digits">
+            <span v-for="digit in 3" :key="digit">{{ digit }}</span>
           </span>
-          <span>序号表</span>
-        </ElButton>
+        </span>
+        <span>序号表</span>
+      </ElButton>
+      <ElButton
+        text
+        class="word-page-setup-button word-table-column-settings-button"
+        :disabled="numbered === null"
+        aria-haspopup="dialog"
+        @mousedown.prevent
+        @click="emit('columnSettings')"
+      >
+        <span class="word-table-column-settings-icon" aria-hidden="true">↔</span>
+        <span>列宽与缩进</span>
+      </ElButton>
+      <WordTableBorderTools
+        :disabled="numbered === null"
+        @open-borders="emit('openBorders')"
+      />
+      <span :title="splitDisabledReason ?? undefined">
         <ElButton
           text
-          class="word-page-setup-button word-table-column-settings-button"
-          :disabled="numbered === null"
-          aria-haspopup="dialog"
+          class="word-page-setup-button"
+          :disabled="numbered === null || Boolean(splitDisabledReason)"
           @mousedown.prevent
-          @click="emit('columnSettings')"
+          @click="emit('structureAction', 'split')"
         >
-          <span class="word-table-column-settings-icon" aria-hidden="true">↔</span>
-          <span>列宽与缩进</span>
+          <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M5 4h22v8H5zM5 20h22v8H5zM13 4v8m6-8v8m-6 8v8m6-8v8" />
+            <path d="M3 16h26" stroke-dasharray="2 3" />
+          </svg>
+          <span>拆分表格</span>
         </ElButton>
-        <WordTableBorderTools
-          :disabled="numbered === null"
-          @open-borders="emit('openBorders')"
-        />
-        <span :title="splitDisabledReason ?? undefined">
+      </span>
+      <ElDropdown
+        trigger="click"
+        placement="bottom-start"
+        :show-arrow="false"
+        :disabled="numbered === null"
+        @command="mergeWithNeighbor"
+      >
+        <ElButton text class="word-page-setup-button" :disabled="numbered === null" @mousedown.prevent>
+          <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M5 4h22v24H5zM5 12h22M5 20h22M13 4v8m6-8v8m-6 8v8m6-8v8" />
+            <path d="m13 16 3 2 3-2" />
+          </svg>
+          <span class="word-page-setup-label">
+            合并表格
+            <span class="word-style-chevron" aria-hidden="true" />
+          </span>
+        </ElButton>
+        <template #dropdown>
+          <ElDropdownMenu>
+            <ElDropdownItem command="merge-above" @mousedown.prevent>与上方表格合并</ElDropdownItem>
+            <ElDropdownItem command="merge-below" @mousedown.prevent>与下方表格合并</ElDropdownItem>
+          </ElDropdownMenu>
+        </template>
+      </ElDropdown>
+      <div class="word-table-clipboard-controls" role="group" aria-label="表格剪贴板">
+        <span
+          v-for="{ action, label, path } in clipboardButtons"
+          :key="action"
+          :title="clipboardDisabledReason(action) ?? label"
+        >
           <ElButton
             text
-            class="word-page-setup-button"
-            :disabled="numbered === null || Boolean(splitDisabledReason)"
+            class="word-table-clipboard-button"
+            :disabled="Boolean(clipboardDisabledReason(action))"
             @mousedown.prevent
-            @click="emit('structureAction', 'split')"
+            @click="emit('clipboardAction', action)"
           >
-            <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
-              <path d="M5 4h22v8H5zM5 20h22v8H5zM13 4v8m6-8v8m-6 8v8m6-8v8" />
-              <path d="M3 16h26" stroke-dasharray="2 3" />
-            </svg>
-            <span>拆分表格</span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path :d="path" /></svg>
+            {{ label }}
           </ElButton>
         </span>
-        <ElDropdown
-          trigger="click"
-          placement="bottom-start"
-          :show-arrow="false"
-          :disabled="numbered === null"
-          @command="mergeWithNeighbor"
-        >
-          <ElButton text class="word-page-setup-button" :disabled="numbered === null" @mousedown.prevent>
-            <svg class="word-table-structure-icon" viewBox="0 0 32 32" aria-hidden="true">
-              <path d="M5 4h22v24H5zM5 12h22M5 20h22M13 4v8m6-8v8m-6 8v8m6-8v8" />
-              <path d="m13 16 3 2 3-2" />
-            </svg>
-            <span class="word-page-setup-label">
-              合并表格
-              <span class="word-style-chevron" aria-hidden="true" />
-            </span>
-          </ElButton>
-          <template #dropdown>
-            <ElDropdownMenu>
-              <ElDropdownItem command="merge-above" @mousedown.prevent>与上方表格合并</ElDropdownItem>
-              <ElDropdownItem command="merge-below" @mousedown.prevent>与下方表格合并</ElDropdownItem>
-            </ElDropdownMenu>
-          </template>
-        </ElDropdown>
-        <div class="word-table-clipboard-controls" role="group" aria-label="表格剪贴板">
-          <span
-            v-for="{ action, label, path } in clipboardButtons"
-            :key="action"
-            :title="clipboardDisabledReason(action) ?? label"
-          >
-            <ElButton
-              text
-              class="word-table-clipboard-button"
-              :disabled="Boolean(clipboardDisabledReason(action))"
-              @mousedown.prevent
-              @click="emit('clipboardAction', action)"
-            >
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path :d="path" /></svg>
-              {{ label }}
-            </ElButton>
-          </span>
-        </div>
-      </template>
+      </div>
     </div>
     <span class="word-ribbon-group-title">表格</span>
 

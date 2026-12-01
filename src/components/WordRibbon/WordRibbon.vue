@@ -149,7 +149,7 @@ const selectPageOrientation = (orientation: unknown) => {
   }
 }
 
-const tabs = ['常用', '插入', '布局'] as const
+const tabs = ['常用', '布局'] as const
 type RibbonTab = (typeof tabs)[number]
 const activeTab = ref<RibbonTab | null>('常用')
 
@@ -367,14 +367,7 @@ onBeforeUnmount(clearSingleClickTimer)
           </section>
         </template>
 
-        <WordTableTools
-          v-else-if="activeTab === '插入'"
-          insert-only
-          :disabled="!canInsertTable"
-          @insert="emit('tableInsert', $event)"
-        />
-
-        <template v-else-if="activeTab === '布局'">
+        <template v-else>
           <section class="word-ribbon-group" aria-label="页面设置">
             <div class="word-ribbon-group-content word-page-setup-controls">
               <ElDropdown
