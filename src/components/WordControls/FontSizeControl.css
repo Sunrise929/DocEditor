@@ -1,0 +1,33 @@
+.word-font-size-control {
+  display: flex;
+  width: 76px;
+  align-self: center;
+  border: 1px solid #cbd0d8;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.word-font-size-control:focus-within {
+  border-color: #185abd;
+}
+
+.word-font-size-control .el-input {
+  min-width: 0;
+}
+
+.word-font-size-control .el-input__wrapper {
+  height: 100%;
+  box-shadow: none;
+  padding: 0 0 0 8px;
+}
+
+.word-font-size-control .word-font-size-toggle {
+  width: 24px;
+  height: 100%;
+  padding: 0;
+}
+
+.word-font-size-menu {
+  width: 76px;
+}

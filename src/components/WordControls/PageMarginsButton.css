@@ -1,0 +1,43 @@
+.word-margins-menu {
+  width: 224px;
+}
+
+.word-margins-menu .word-margins-option {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+}
+
+.word-margin-preview {
+  position: relative;
+  width: 25px;
+  height: 32px;
+  flex: none;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.word-margin-preview::after {
+  position: absolute;
+  inset: var(--margin-preview-y) var(--margin-preview-x);
+  border: 1px solid #8c9bb1;
+  background: #e9f1fd;
+  content: "";
+}
+
+.word-margin-preset-label,
+.word-margin-preset-values {
+  display: block;
+}
+
+.word-margin-preset-values {
+  color: #687181;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.word-margins-custom {
+  min-height: 32px;
+}

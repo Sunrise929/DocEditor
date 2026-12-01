@@ -12,10 +12,7 @@ import { Plugin, PluginKey, Selection, TextSelection, type Transaction } from '@
 import { CellSelection } from '@tiptap/pm/tables'
 import { canJoin } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
-import { ElButton, ElDialog, ElInput, ElMessage } from 'element-plus'
-import 'element-plus/es/components/dialog/style/css'
-import 'element-plus/es/components/input/style/css'
-import 'element-plus/es/components/button/style/css'
+import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -24,8 +21,7 @@ import WordRulers from '../WordRulers/WordRulers.vue'
 import WordEditorContextMenu from './WordEditorContextMenu.vue'
 import WordTableInsertControls from './WordTableInsertControls.vue'
 import WordTableResizeControls from './WordTableResizeControls.vue'
-import TableBordersDialog from './TableBordersDialog.vue'
-import TableColumnSettingsDialog from './TableColumnSettingsDialog.vue'
+import SectionRenameDialog from './SectionRenameDialog.vue'
 import {
   BlockFontSize, InlineTextStyle, parseFontSize, readSelectionFontSize, setFontSizeAtCursor, setFontSizeInCells,
 } from './blockFontSize'
@@ -65,7 +61,7 @@ import {
 import { tableSubjectIndex, type TableColumnLayout, type TableColumnSettings } from './tableColumnLayout'
 import { isValidTableSize, type TableSize } from './tableSize'
 import {
-  mergeTable, planTableSplit, readTableSplitDisabledReason, splitTable, type TableSplit, type TableStructureAction,
+  mergeTable, planTableSplit, readTableSplitDisabledReason, splitTable,
 } from './tableStructure'
 import {
   DEFAULT_PAGE_MARGINS, fitPageMargins, marginValue, pageContentWidthCm, pageDimensions,
@@ -106,11 +102,7 @@ const props = withDefaults(defineProps<{
 type MarginKey = keyof PageMargins
 
 const sectionStatus = ref<SectionStatus>({ number: 1, name: '', total: 1, canSplit: true })
-const sectionRenameId = ref<string | null>(null)
-const sectionRenameVisible = ref(false)
-const sectionNameDraft = ref('')
-const sectionNameInput = ref<InstanceType<typeof ElInput> | null>(null)
-const pendingSectionName = ref<string | null>(null)
+const sectionRenameDialog = ref<InstanceType<typeof SectionRenameDialog> | null>(null)
 const currentPageNumber = ref(1)
 const currentPageMargins = ref<PageMargins>({ ...DEFAULT_PAGE_MARGINS })
 const currentPageDimensions = ref(pageDimensions('portrait'))
@@ -121,13 +113,6 @@ let layoutDoc: ProseMirrorNode | undefined
 let pageOrientations: PageOrientation[] = []
 const paragraphIndent = ref<ParagraphIndent | null>(null)
 const paragraphNumberGap = ref<number>()
-const tableBordersDialog = ref<InstanceType<typeof TableBordersDialog> | null>(null)
-let tableBordersTarget: { position: number; node: ProseMirrorNode } | null = null
-const tableColumnDialog = ref<InstanceType<typeof TableColumnSettingsDialog> | null>(null)
-let tableColumnTarget: { position: number; node: ProseMirrorNode; settings: TableColumnSettings } | null = null
-const tableSplitDialogOpen = ref(false)
-const pendingTableSplit = shallowRef<TableSplit | null>(null)
-let tableSplitChoice: boolean | null = null
 const tableStructureHistory = new PluginKey<Transaction | null>('tableStructureHistory')
 const tableRuler = shallowRef<TableRulerContext | null>(null)
 type RulerPage = {
@@ -1235,36 +1220,25 @@ const insertTable = (size: TableSize) => {
   if (inserted) instance.view.focus()
 }
 
-const showTableBorders = () => {
+const prepareTableBorders = () => {
   const instance = editor.value
-  const dialog = tableBordersDialog.value
-  if (!instance || !dialog) return
-  const table = tableAtSelection(instance.state.selection)
-  if (!table) return
+  const table = instance && tableAtSelection(instance.state.selection)
+  if (!instance || !table) return
 
-  tableBordersTarget = { position: table.start - 1, node: table.node }
-  dialog.show(readTableBorders(table.node.attrs.borders))
-}
-
-const applyTableBorders = (draft: TableBorders) => {
-  const instance = editor.value
-  const target = tableBordersTarget
-  if (!instance || !target) return false
-  const { state, view } = instance
-  const { position, node } = target
-  if (state.doc.nodeAt(position) !== node) return false
-
-  const borders = readTableBorders(draft)
-  if (!sameTableBorders(readTableBorders(node.attrs.borders), borders)) {
-    view.dispatch(closeHistory(state.tr.setNodeAttribute(position, 'borders', borders)))
+  const position = table.start - 1
+  const { node } = table
+  const initial = readTableBorders(node.attrs.borders)
+  return {
+    initial,
+    apply(draft: TableBorders) {
+      if (instance.isDestroyed || instance.state.doc.nodeAt(position) !== node) return false
+      const borders = readTableBorders(draft)
+      if (!sameTableBorders(initial, borders)) {
+        instance.view.dispatch(closeHistory(instance.state.tr.setNodeAttribute(position, 'borders', borders)))
+      }
+      return true
+    },
   }
-  return true
-}
-
-const closeTableBorders = () => {
-  tableBordersTarget = null
-  const instance = editor.value
-  if (instance && !instance.isDestroyed) instance.view.focus()
 }
 
 const setTableCellLine = (line: CellLine | null) => {
@@ -1324,50 +1298,46 @@ const columnSettingsPageWidth = (doc: ProseMirrorNode, position: number) => {
   return page ? pageContentWidthCm(page.node.attrs) : null
 }
 
-const showTableColumnSettings = () => {
+const prepareTableColumnSettings = () => {
   const instance = editor.value
-  const dialog = tableColumnDialog.value
-  if (!instance || !dialog) return
+  if (!instance) return
   const { state } = instance
   const table = tableAtSelection(state.selection)
   if (!table) return
   const availableWidth = columnSettingsPageWidth(state.doc, table.start)
   if (availableWidth === null) return
 
-  const indentLeft = readTableIndent(table.node.attrs.indentLeft)
-  const widths = readTableColumnWidths(table.node)
+  const { node } = table
+  const position = table.start - 1
+  const widths = readTableColumnWidths(node)
   if (!widths.length) return
   const settings: TableColumnSettings = {
     availableWidth,
-    layout: { widths, indentLeft },
-    subjectIndex: tableSubjectIndex(table.node.attrs.isNumbered === true, widths.length),
+    layout: { widths, indentLeft: readTableIndent(node.attrs.indentLeft) },
+    subjectIndex: tableSubjectIndex(node.attrs.isNumbered === true, widths.length),
   }
-  tableColumnTarget = { position: table.start - 1, node: table.node, settings }
-  dialog.show(settings)
+  return {
+    settings,
+    apply(layout: TableColumnLayout) {
+      if (instance.isDestroyed) return false
+      const { state, view } = instance
+      if (state.doc.nodeAt(position) !== node || columnSettingsPageWidth(state.doc, position + 1) !== availableWidth) {
+        return false
+      }
+      if (layout.indentLeft === settings.layout.indentLeft
+        && layout.widths.every((width, index) => width === settings.layout.widths[index])) return true
+
+      const transaction = resizeTableColumns(state, position, node, layout.widths) ?? state.tr
+      if (layout.indentLeft !== settings.layout.indentLeft) {
+        transaction.setNodeAttribute(position, 'indentLeft', layout.indentLeft)
+      }
+      if (transaction.docChanged) view.dispatch(closeHistory(transaction))
+      return true
+    },
+  }
 }
 
-const applyTableColumnSettings = (layout: TableColumnLayout) => {
-  const instance = editor.value
-  const target = tableColumnTarget
-  if (!instance || !target) return false
-  const { state, view } = instance
-  const { position, node, settings } = target
-  if (state.doc.nodeAt(position) !== node || columnSettingsPageWidth(state.doc, position + 1) !== settings.availableWidth) {
-    return false
-  }
-  if (layout.indentLeft === settings.layout.indentLeft
-    && layout.widths.every((width, index) => width === settings.layout.widths[index])) return true
-
-  const transaction = resizeTableColumns(state, position, node, layout.widths) ?? state.tr
-  if (layout.indentLeft !== settings.layout.indentLeft) {
-    transaction.setNodeAttribute(position, 'indentLeft', layout.indentLeft)
-  }
-  if (transaction.docChanged) view.dispatch(closeHistory(transaction))
-  return true
-}
-
-const closeTableColumnSettings = () => {
-  tableColumnTarget = null
+const focusEditor = () => {
   const instance = editor.value
   if (instance && !instance.isDestroyed) instance.view.focus()
 }
@@ -1433,50 +1403,39 @@ const runTableClipboardAction = async (action: TableClipboardAction) => {
   }
 }
 
-const runTableStructureAction = (action: TableStructureAction) => {
+const mergeAdjacentTable = (direction: -1 | 1) => {
   const instance = editor.value
-  if (!instance || pendingTableSplit.value) return
+  if (instance) applyTableStructure(instance, mergeTable(instance.state, direction))
+}
+
+const prepareTableSplit = () => {
+  const instance = editor.value
+  if (!instance) return
   const { state } = instance
-
-  if (action !== 'split') {
-    applyTableStructure(instance, mergeTable(state, action === 'merge-above' ? -1 : 1))
+  const pending = planTableSplit(state)
+  if (typeof pending === 'string') {
+    applyTableStructure(instance, pending)
+    return
+  }
+  if (!pending.headers.length) {
+    applyTableStructure(instance, splitTable(state, pending, false))
     return
   }
 
-  const plan = planTableSplit(state)
-  if (typeof plan === 'string') applyTableStructure(instance, plan)
-  else if (!plan.headers.length) applyTableStructure(instance, splitTable(state, plan, false))
-  else {
-    pendingTableSplit.value = plan
-    tableSplitDialogOpen.value = true
+  return {
+    headerCount: pending.headers.length,
+    canCopyHeaders: pending.canCopyHeaders,
+    apply(copyHeaders: boolean) {
+      if (instance.isDestroyed || (copyHeaders && !pending.canCopyHeaders)) return
+      const plan = planTableSplit(instance.state)
+      if (typeof plan === 'string' || plan.table.node !== pending.table.node
+          || plan.boundary - plan.table.pos !== pending.boundary - pending.table.pos) {
+        applyTableStructure(instance, '表格或拆分位置已发生变化，请重新选择拆分位置。')
+        return
+      }
+      applyTableStructure(instance, splitTable(instance.state, plan, copyHeaders))
+    },
   }
-}
-
-const confirmTableSplit = (copyHeaders: boolean) => {
-  if (copyHeaders && !pendingTableSplit.value?.canCopyHeaders) return
-  tableSplitChoice = copyHeaders
-  tableSplitDialogOpen.value = false
-}
-
-const finishTableSplit = () => {
-  const instance = editor.value
-  const pending = pendingTableSplit.value
-  const copyHeaders = tableSplitChoice
-  pendingTableSplit.value = null
-  tableSplitChoice = null
-  if (!instance || instance.isDestroyed) return
-  if (!pending || copyHeaders === null) {
-    instance.view.focus()
-    return
-  }
-
-  const plan = planTableSplit(instance.state)
-  if (typeof plan === 'string' || plan.table.node !== pending.table.node
-      || plan.boundary - plan.table.pos !== pending.boundary - pending.table.pos) {
-    applyTableStructure(instance, '表格或拆分位置已发生变化，请重新选择拆分位置。')
-    return
-  }
-  applyTableStructure(instance, splitTable(instance.state, plan, copyHeaders))
 }
 
 const undo = () => {
@@ -1510,30 +1469,22 @@ const syncSection = (instance: Editor) => {
   emit('sectionChange', status)
 }
 
+const readSectionForRename = (id?: string) => {
+  const instance = editor.value
+  if (!instance) return
+  const section = id === undefined ? currentSection(instance) : documentLayout(instance.state.doc).byId.get(id)
+  if (section) return { id: section.id, name: String(section.node.attrs.name ?? '') }
+}
+
 const openSectionRename = (id: string) => {
+  const section = readSectionForRename(id)
+  if (section) sectionRenameDialog.value?.show(section)
+}
+
+const renameSection = (id: string, name: string) => {
   const instance = editor.value
   const section = instance && documentLayout(instance.state.doc).byId.get(id)
-  if (!section) return
-  sectionRenameId.value = id
-  sectionNameDraft.value = String(section.node.attrs.name ?? '')
-  pendingSectionName.value = null
-  sectionRenameVisible.value = true
-}
-
-const confirmSectionRename = () => {
-  pendingSectionName.value = sectionNameDraft.value.trim()
-  sectionRenameVisible.value = false
-}
-
-const finishSectionRename = () => {
-  const instance = editor.value
-  const id = sectionRenameId.value
-  const name = pendingSectionName.value
-  sectionRenameId.value = null
-  pendingSectionName.value = null
-  if (!instance || !id || name === null) return
-  const section = documentLayout(instance.state.doc).byId.get(id)
-  if (section && name !== section.node.attrs.name) {
+  if (instance && section && name !== section.node.attrs.name) {
     instance.view.dispatch(closeHistory(instance.state.tr.setNodeAttribute(section.pos, 'name', name)))
   }
 }
@@ -1545,11 +1496,6 @@ const runSectionAction = (action: SectionAction) => {
   const section = currentSection(instance)
   const sectionType = state.schema.nodes.section
   if (!section || !sectionType) return
-  if (action === 'rename') {
-    openSectionRename(section.id)
-    return
-  }
-
   const tr = closeHistory(state.tr)
   let focus: number
   if (action === 'merge') {
@@ -1594,9 +1540,8 @@ const toggleInlineFormat = (format: InlineFormat) => {
 defineExpose({
   getJSON, undo, redo, runSectionAction, setBlockStyle, setBlockFontSize, setParagraphAlignment, toggleInlineFormat,
   setCurrentPageOrientation, setCurrentPageMargins, insertTable,
-  toggleTableNumbered, showTableBorders, showTableColumnSettings, alignTableCells, setTableCellLine,
-  runTableStructureAction,
-  runTableClipboardAction,
+  toggleTableNumbered, prepareTableBorders, prepareTableColumnSettings, alignTableCells, setTableCellLine,
+  prepareTableSplit, mergeAdjacentTable, runTableClipboardAction, focusEditor, readSectionForRename, renameSection,
 })
 </script>
 
@@ -1640,55 +1585,7 @@ defineExpose({
       <span>{{ sectionLabel(sectionStatus.number, sectionStatus.name) }}</span>
       <span>共 {{ sectionStatus.total }} 节</span>
     </div>
-    <ElDialog
-      v-model="sectionRenameVisible"
-      title="重命名节"
-      width="min(400px, calc(100vw - 32px))"
-      align-center
-      append-to-body
-      :close-on-click-modal="false"
-      @opened="sectionNameInput?.select()"
-      @closed="finishSectionRename"
-    >
-      <ElInput
-        ref="sectionNameInput"
-        v-model="sectionNameDraft"
-        aria-label="节名称"
-        placeholder="节名称"
-        @keydown.enter.prevent="confirmSectionRename"
-      />
-      <template #footer>
-        <ElButton @click="sectionRenameVisible = false">取消</ElButton>
-        <ElButton type="primary" @click="confirmSectionRename">确定</ElButton>
-      </template>
-    </ElDialog>
-    <TableBordersDialog ref="tableBordersDialog" :apply="applyTableBorders" @closed="closeTableBorders" />
-    <ElDialog
-      v-model="tableSplitDialogOpen"
-      title="拆分表格"
-      width="min(460px, calc(100vw - 32px))"
-      align-center
-      append-to-body
-      :close-on-click-modal="false"
-      @closed="finishTableSplit"
-    >
-      <p v-if="pendingTableSplit?.canCopyHeaders">
-        是否将上方表格的 {{ pendingTableSplit.headers.length }} 行表头复制到下方表格顶部？
-      </p>
-      <p v-else>有单元格纵向跨过表头行和普通行。请先拆开这些单元格，才能复制表头。</p>
-      <template #footer>
-        <ElButton @click="tableSplitDialogOpen = false">取消</ElButton>
-        <ElButton @click="confirmTableSplit(false)">直接拆分</ElButton>
-        <ElButton type="primary" :disabled="!pendingTableSplit?.canCopyHeaders" @click="confirmTableSplit(true)">
-          复制表头并拆分
-        </ElButton>
-      </template>
-    </ElDialog>
-    <TableColumnSettingsDialog
-      ref="tableColumnDialog"
-      :apply="applyTableColumnSettings"
-      @closed="closeTableColumnSettings"
-    />
+    <SectionRenameDialog ref="sectionRenameDialog" @apply="renameSection" />
     <WordEditorContextMenu v-if="editor" :editor="editor" />
     <WordTableInsertControls v-if="editor" :editor="editor" />
     <WordTableResizeControls

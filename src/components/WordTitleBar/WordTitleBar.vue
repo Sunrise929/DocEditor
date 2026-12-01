@@ -1,16 +1,40 @@
 <script setup lang="ts">
-import { ElButton, ElSwitch } from 'element-plus'
+import { ElButton, ElMessage, ElSwitch } from 'element-plus'
 import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/switch/style/css'
+import { useWordControls } from '../WordControls/wordControlsContext'
+import { writeLocalDocument } from '../WordEditor/localDocument'
 
-defineOptions({ name: 'WordTitleBar' })
+const { editor } = useWordControls()
 
-const emit = defineEmits<{
-  save: []
-  printJson: []
-  undo: []
-  redo: []
-}>()
+const save = () => {
+  const json = editor.value?.getJSON()
+  if (!json) return
+
+  try {
+    writeLocalDocument(json)
+    ElMessage.success({ message: '已保存到此浏览器', grouping: true })
+  } catch {
+    ElMessage.error({ message: '保存失败，无法写入浏览器本地存储。', grouping: true })
+  }
+}
+
+const printJson = () => {
+  const json = editor.value?.getJSON()
+  if (json) console.log(json)
+}
+
+const actions = [
+  { label: '保存', paths: ['M5 3h12l2 2v16H5z', 'M8 3v6h8V3M8 21v-8h8v8'], run: save },
+  {
+    label: '打印 JSON',
+    paths: ['M9 4H7a2 2 0 0 0-2 2v3l-2 3 2 3v3a2 2 0 0 0 2 2h2', 'M15 4h2a2 2 0 0 1 2 2v3l2 3-2 3v3a2 2 0 0 1-2 2h-2'],
+    run: printJson,
+  },
+  { label: '撤销', paths: ['M9 7 4 12l5 5', 'M5 12h8a6 6 0 0 1 6 6'], run: () => editor.value?.undo() },
+  { label: '恢复', paths: ['m15 7 5 5-5 5', 'M19 12h-8a6 6 0 0 0-6 6'], run: () => editor.value?.redo() },
+]
 </script>
 
 <template>
@@ -27,61 +51,21 @@ const emit = defineEmits<{
           disabled
         />
       </div>
-
       <span class="word-titlebar-divider" aria-hidden="true" />
-
       <ElButton
+        v-for="action in actions"
+        :key="action.label"
         text
         class="word-titlebar-button"
-        title="保存"
-        aria-label="保存"
-        @click="emit('save')"
+        :title="action.label"
+        :aria-label="action.label"
+        @mousedown.prevent
+        @click="action.run"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 3h12l2 2v16H5z" />
-          <path d="M8 3v6h8V3M8 21v-8h8v8" />
+          <path v-for="path in action.paths" :key="path" :d="path" />
         </svg>
       </ElButton>
-
-      <ElButton
-        text
-        class="word-titlebar-button"
-        title="打印 JSON"
-        aria-label="打印 JSON"
-        @click="emit('printJson')"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M9 4H7a2 2 0 0 0-2 2v3l-2 3 2 3v3a2 2 0 0 0 2 2h2" />
-          <path d="M15 4h2a2 2 0 0 1 2 2v3l2 3-2 3v3a2 2 0 0 1-2 2h-2" />
-        </svg>
-      </ElButton>
-
-      <ElButton
-        text
-        class="word-titlebar-button"
-        title="撤销"
-        aria-label="撤销"
-        @click="emit('undo')"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M9 7 4 12l5 5" />
-          <path d="M5 12h8a6 6 0 0 1 6 6" />
-        </svg>
-      </ElButton>
-
-      <ElButton
-        text
-        class="word-titlebar-button"
-        title="恢复"
-        aria-label="恢复"
-        @click="emit('redo')"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m15 7 5 5-5 5" />
-          <path d="M19 12h-8a6 6 0 0 0-6 6" />
-        </svg>
-      </ElButton>
-      
     </div>
   </header>
 </template>

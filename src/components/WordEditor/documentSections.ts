@@ -4,7 +4,7 @@ import { AllSelection, Plugin, TextSelection, type Transaction } from '@tiptap/p
 import { dropPoint } from '@tiptap/pm/transform'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
-export type SectionAction = 'split' | 'insert' | 'merge' | 'rename'
+export type SectionAction = 'split' | 'insert' | 'merge'
 export type SectionStatus = { number: number; name: string; total: number; canSplit: boolean }
 
 export type SectionEntry = {

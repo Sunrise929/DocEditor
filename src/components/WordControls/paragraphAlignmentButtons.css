@@ -1,0 +1,34 @@
+.word-paragraph-alignment-button.el-button {
+  width: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.word-paragraph-alignment-button.el-button[aria-pressed="true"] {
+  border-color: #c3d7f3;
+  background: #e9f1fd;
+  color: #185abd;
+}
+
+.word-paragraph-alignment-icon {
+  display: grid;
+  width: 16px;
+  gap: 2px;
+  justify-items: start;
+}
+
+.word-paragraph-alignment-icon.is-center { justify-items: center; }
+.word-paragraph-alignment-icon.is-right { justify-items: end; }
+
+.word-paragraph-alignment-icon > span {
+  width: 16px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.word-paragraph-alignment-icon:not(.is-justify) > span:nth-child(even) {
+  width: 10px;
+}

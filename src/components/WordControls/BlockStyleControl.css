@@ -1,0 +1,21 @@
+.word-style-button.el-button {
+  width: 124px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.word-style-button.el-button > span {
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.word-style-menu {
+  min-width: 124px;
+}
+
+.word-style-button .is-heading,
+.word-style-menu .el-dropdown-menu__item.is-heading {
+  font-weight: 700;
+}

@@ -6,7 +6,6 @@ import { retainCommentDraftOnMove } from './documentComments'
 import { readTableColumnWidths, tableAtSelection } from './documentTable'
 import { setTableColumnWidths } from './tableColumnLayout'
 
-export type TableStructureAction = 'split' | 'merge-above' | 'merge-below'
 type TableBlock = { node: ProseMirrorNode; pos: number }
 const spanAtSplit = '拆分位置有纵向合并的单元格，请先拆开该单元格或调整拆分位置。'
 const headerBelowSplit = '拆分位置下方包含表头，请调整拆分位置或取消这些行的表头。'

@@ -1,0 +1,51 @@
+:is(.word-cell-alignment-button, .word-cell-alignment-display-button).el-button {
+  width: 24px;
+  margin: 0;
+  padding: 0;
+}
+
+:is(.word-cell-alignment-button, .word-cell-alignment-display-button).el-button[aria-pressed="true"] {
+  background: #e9f1fd;
+  color: #185abd;
+}
+
+.word-cell-alignment-display-icon {
+  display: grid;
+  width: 16px;
+  height: 14px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+
+.word-cell-alignment-display-control {
+  display: flex;
+}
+
+.word-cell-alignment-display-icon::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: currentColor;
+  content: "";
+}
+
+.word-cell-alignment-icon {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  gap: 1px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  padding: 1px;
+}
+
+.word-cell-alignment-icon > span {
+  width: 8px;
+  height: 1px;
+  background: currentColor;
+}
+
+.word-cell-alignment-icon > span:nth-child(2) {
+  width: 5px;
+}

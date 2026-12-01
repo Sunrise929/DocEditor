@@ -1,0 +1,54 @@
+.word-page-setup-button.el-button {
+  --el-fill-color-light: #e9f1fd;
+  --el-fill-color: #e9f1fd;
+
+  --word-control-label-font-size: 13px;
+  --word-control-label-gap: 5px;
+
+  min-width: 84px;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.word-page-setup-button.el-button:has(.word-control-content:not([data-label-placement="bottom"])) {
+  min-width: 0;
+}
+
+.word-page-setup-button.el-button[aria-expanded="true"] {
+  background: #e9f1fd;
+}
+
+.word-control-content,
+.word-control-caption {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--word-control-label-gap, 4px);
+}
+
+.word-control-content[data-label-placement="bottom"] {
+  flex-direction: column;
+}
+
+.word-control-caption {
+  font-size: var(--word-control-label-font-size, 12px);
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.word-compact-control.el-button:has(.word-control-caption) {
+  width: auto;
+  padding: 4px 6px;
+}
+
+.word-style-chevron {
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1px solid;
+  border-bottom: 1px solid;
+  transform: rotate(45deg);
+}

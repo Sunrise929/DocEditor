@@ -1,0 +1,58 @@
+.word-cell-line-tooltip {
+  pointer-events: none;
+}
+
+.word-cell-line-control {
+  display: flex;
+}
+
+.word-cell-line-button.el-button {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.word-cell-line-button[aria-pressed="true"]:not(.word-table-gridline-toggle) {
+  background: #e9f1fd;
+  color: #185abd;
+}
+
+.word-cell-line-icon {
+  position: relative;
+  width: 16px;
+  height: 13px;
+  flex: none;
+  border: 1px solid #a8b2c0;
+  border-radius: 2px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.word-cell-line-remove-icon {
+  background: linear-gradient(#273142 0 0) center / 80% 1px no-repeat;
+}
+
+.word-gridline-icon {
+  border-style: dashed;
+  color: #7c8490;
+  background:
+    repeating-linear-gradient(to right, currentColor 0 2px, transparent 2px 4px) center / 100% 1px no-repeat,
+    repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 4px) center / 1px 100% no-repeat;
+}
+
+.has-remove-mark::before,
+.has-remove-mark::after {
+  position: absolute;
+  right: -2px;
+  bottom: 1px;
+  width: 7px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: #d9363e;
+  transform: rotate(45deg);
+  content: "";
+}
+
+.has-remove-mark::after {
+  transform: rotate(-45deg);
+}
