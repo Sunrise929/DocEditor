@@ -6,6 +6,9 @@ import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/switch/style/css'
 import { useWordControls } from '../WordControls/wordControlsContext'
 import { writeLocalDocument } from '../WordEditor/localDocument'
+import { writeLocalRibbonMenus, type CustomRibbonMenu } from '../WordRibbon/customRibbonMenus'
+
+const props = defineProps<{ customMenus: readonly CustomRibbonMenu[] }>()
 
 const { editor } = useWordControls()
 const fileInput = ref<HTMLInputElement>()
@@ -17,9 +20,16 @@ const save = () => {
 
   try {
     writeLocalDocument(json)
-    ElMessage.success({ message: '已保存到此浏览器', grouping: true })
   } catch {
     ElMessage.error({ message: '保存失败，无法写入浏览器本地存储。', grouping: true })
+    return
+  }
+
+  try {
+    writeLocalRibbonMenus(props.customMenus)
+    ElMessage.success({ message: '已保存到此浏览器', grouping: true })
+  } catch {
+    ElMessage.error({ message: '文档已保存。工具栏设置写入失败。', grouping: true })
   }
 }
 

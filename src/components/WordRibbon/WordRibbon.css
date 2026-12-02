@@ -9,10 +9,19 @@
 .word-ribbon-tabs {
   display: flex;
   height: 38px;
-  align-items: stretch;
+  align-items: center;
   gap: 2px;
   background: #e5e7eb;
   padding: 0 14px;
+}
+
+.word-ribbon-tab-list {
+  display: flex;
+  min-width: 0;
+  align-self: stretch;
+  gap: 2px;
+  overflow: auto hidden;
+  scrollbar-width: none;
 }
 
 .word-ribbon-tab.el-button {
@@ -22,6 +31,7 @@
   position: relative;
   min-width: 58px;
   height: 100%;
+  flex: none;
   margin-left: 0;
   border: 0;
   border-radius: 0;
@@ -38,7 +48,7 @@
 .word-ribbon-tab::after {
   position: absolute;
   right: 10px;
-  bottom: -1px;
+  bottom: 0;
   left: 10px;
   height: 3px;
   background: transparent;
@@ -56,6 +66,70 @@
 .word-ribbon .word-ribbon-tab.el-button.is-text:focus-visible {
   outline: 2px solid #185abd;
   outline-offset: -3px;
+}
+
+.word-ribbon-tab-name {
+  cursor: text;
+}
+
+.word-ribbon-tab-entry {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.word-ribbon-tab.is-renaming .word-ribbon-tab-name,
+.word-ribbon-custom-group-name.is-renaming {
+  visibility: hidden;
+}
+
+.word-ribbon-name-editor.el-input {
+  position: absolute;
+  inset-inline: 4px;
+  top: 50%;
+  width: auto;
+  transform: translateY(-50%);
+}
+
+.word-ribbon-round-action.el-button {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  --el-button-text-color: #fff;
+
+  margin: 0;
+  border-radius: 50%;
+  padding: 2px;
+  background-clip: content-box;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.word-ribbon-delete-button.el-button {
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  --el-fill-color-light: #e26670;
+  --el-fill-color: #d5505c;
+  --el-fill-color-dark: #c44752;
+}
+
+:is(.word-ribbon-tab-entry, .word-ribbon-custom-group, .word-ribbon-custom-area):is(:hover, :has(:focus-visible)) > .word-ribbon-round-action {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.word-ribbon-tab-entry .word-ribbon-delete-button {
+  inset-block-start: 0;
+  inset-inline-end: 1px;
+}
+
+.word-ribbon-round-action svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
 }
 
 .word-ribbon-panel {
@@ -104,6 +178,173 @@
 
 .word-component-control {
   flex: none;
+}
+
+.word-ribbon-add-button.el-button {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  margin-left: 0;
+  border-radius: 5px;
+  padding: 0;
+  color: #394150;
+}
+
+.word-ribbon-plus-icon {
+  --word-ribbon-plus-line: 12px;
+
+  width: calc(var(--word-ribbon-plus-line) + 2px);
+  height: calc(var(--word-ribbon-plus-line) + 2px);
+  background:
+    linear-gradient(currentColor 0 0) center / var(--word-ribbon-plus-line) 2px no-repeat,
+    linear-gradient(currentColor 0 0) center / 2px var(--word-ribbon-plus-line) no-repeat;
+}
+
+.word-ribbon-group-add.el-button,
+.word-ribbon-area-content-add.el-button {
+  width: var(--word-ribbon-group-action-size);
+  height: var(--word-ribbon-group-action-size);
+}
+
+.word-ribbon-group-add.el-button {
+  margin-block-end: var(--word-ribbon-group-footer-height);
+}
+
+:is(.word-ribbon-group-add, .word-ribbon-area-content-add) .word-ribbon-plus-icon {
+  --word-ribbon-plus-line: calc(var(--word-ribbon-group-action-icon-size) - 2px);
+}
+
+.word-ribbon-panel.is-floating:has(.is-custom-menu),
+.word-ribbon-panel-content.is-custom-menu {
+  overflow: visible;
+}
+
+.word-ribbon-panel-content.is-custom-menu {
+  --word-ribbon-group-footer-height: 26px;
+  --word-ribbon-group-label-line-height: 14px;
+  --word-ribbon-group-action-size: 40px;
+  --word-ribbon-group-action-icon-size: 18px;
+
+  padding-block-start: calc((var(--word-ribbon-group-footer-height) - var(--word-ribbon-group-label-line-height)) / 2);
+}
+
+.word-ribbon-custom-groups {
+  --word-ribbon-delete-overhang: 10px;
+
+  display: flex;
+  min-width: 0;
+  align-self: stretch;
+  /* Expand the scroll viewport without moving or shrinking the groups. */
+  margin-block-start: calc(-1 * var(--word-ribbon-delete-overhang));
+  margin-inline-end: calc(-1 * var(--word-ribbon-delete-overhang));
+  padding-block-start: var(--word-ribbon-delete-overhang);
+  padding-inline-end: var(--word-ribbon-delete-overhang);
+  overflow: auto hidden;
+}
+
+.word-ribbon-custom-group {
+  position: relative;
+  display: flex;
+  min-width: 92px;
+  flex: none;
+  flex-direction: column;
+  border-right: 1px solid #dfe3e8;
+  scroll-margin-inline-end: var(--word-ribbon-delete-overhang);
+}
+
+:is(.word-ribbon-custom-group, .word-ribbon-custom-area) > .word-ribbon-delete-button {
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  transform: translate(50%, -50%);
+}
+
+.word-ribbon-custom-group > .word-ribbon-delete-button {
+  inset-inline-end: -1px;
+}
+
+.word-ribbon-custom-areas {
+  --word-ribbon-area-action-size: 24px;
+
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+
+.word-ribbon-custom-area {
+  position: relative;
+  min-width: 64px;
+  flex: 1 0 64px;
+}
+
+.word-ribbon-custom-area:hover {
+  border-radius: 4px;
+  outline: 1px solid #a6c8f3;
+  outline-offset: -1px;
+}
+
+.word-ribbon-custom-area + .word-ribbon-custom-area {
+  border-inline-start: 1px solid #dfe3e8;
+}
+
+.word-ribbon-area-content {
+  display: flex;
+  height: 100%;
+  align-items: center;
+}
+
+.word-ribbon-area-edit-button.el-button {
+  z-index: 1;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  --el-fill-color-light: #5fa179;
+  --el-fill-color: #518d69;
+  --el-fill-color-dark: #467c5b;
+
+  transform: translate(50%, 50%);
+  transition-property: opacity, background-color;
+}
+
+.word-ribbon-area-content-add.el-button {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  display: none;
+  transform: translate(-50%, -50%);
+}
+
+.word-ribbon-custom-area:has(> .word-ribbon-area-content:empty) > .word-ribbon-area-content-add {
+  display: inline-flex;
+}
+
+.word-ribbon-custom-area:has(> .word-ribbon-area-content:empty) > .word-ribbon-area-edit-button {
+  display: none;
+}
+
+.word-ribbon-custom-group-footer {
+  position: relative;
+  display: flex;
+  height: var(--word-ribbon-group-footer-height);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 14px;
+}
+
+.word-ribbon-area-add.el-button {
+  width: var(--word-ribbon-area-action-size);
+  height: var(--word-ribbon-area-action-size);
+  align-self: center;
+  margin-inline: 6px;
+}
+
+.word-ribbon-custom-group-name.el-button {
+  height: auto;
+  padding: 0;
+  color: #687181;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: var(--word-ribbon-group-label-line-height);
+  cursor: text;
 }
 
 @media print {
