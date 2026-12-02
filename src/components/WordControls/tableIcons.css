@@ -67,10 +67,9 @@
   width: 36px;
   height: 30px;
   place-items: center;
-  border: 2px solid #394150;
+  border: 2px solid currentColor;
   border-radius: 2px;
   background: #eef2f8;
-  color: #244976;
   font-size: 23px;
   line-height: 1;
 }

@@ -11,7 +11,8 @@
   width: 34px;
   height: 28px;
   flex: none;
-  border: 2px solid #a8b2c0;
+  border: 2px solid currentColor;
+  color: #394150;
   border-radius: 3px;
   background-size: 100% 100%;
   background-repeat: no-repeat;
@@ -23,7 +24,6 @@
 
 .word-gridline-icon {
   border-style: dashed;
-  color: #7c8490;
   background:
     repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 6px) center / 100% 2px no-repeat,
     repeating-linear-gradient(to bottom, currentColor 0 3px, transparent 3px 6px) center / 2px 100% no-repeat;

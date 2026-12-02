@@ -8,6 +8,7 @@
   --word-control-label-gap: 5;
   --word-control-icon-width: 40;
   --word-control-icon-height: 36;
+  --word-control-icon-color: #394150;
   --word-control-inner-height: calc(var(--word-control-height) - 2 * var(--word-control-padding-block));
 
   margin-left: 0;
@@ -22,7 +23,9 @@
 }
 
 .word-control-button.el-button[aria-pressed="true"] {
-  color: #185abd;
+  --word-control-icon-color: #185abd;
+
+  color: var(--word-control-icon-color);
 }
 
 .word-control-content,
@@ -74,6 +77,7 @@
   width: calc(var(--word-control-icon-width) * 1px);
   height: calc(var(--word-control-icon-height) * 1px);
   place-items: center;
+  color: var(--word-control-icon-color);
   transform: translate(-50%, -50%) scale(var(--word-control-icon-scale));
 }
 

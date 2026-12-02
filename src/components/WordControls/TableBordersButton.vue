@@ -29,7 +29,7 @@ const close = () => {
 <template>
   <ElButton
     text
-    class="word-control-button word-table-border-button"
+    class="word-control-button"
     :style="buttonHeightStyle(buttonHeight)"
     :disabled="state.tableNumbered === null"
     aria-haspopup="dialog"
@@ -54,14 +54,9 @@ const close = () => {
   flex: none;
   border: 2px solid currentColor;
   border-radius: 3px;
-  color: #394150;
   background:
     linear-gradient(currentColor 0 0) center / 1px 100% no-repeat,
-    linear-gradient(currentColor 0 0) center / 100% 1px no-repeat;
-}
-
-.word-table-border-button .word-border-grid {
-  border-color: #485f7a;
-  background-color: #eef2f8;
+    linear-gradient(currentColor 0 0) center / 100% 1px no-repeat,
+    #eef2f8;
 }
 </style>
