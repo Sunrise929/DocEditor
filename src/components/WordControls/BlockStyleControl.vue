@@ -28,41 +28,44 @@ const selectBlockStyle = (value: unknown) => {
     label="段落样式"
     :placement="labelPlacement"
     as="div"
+    class="word-control-selector"
+    :style="buttonHeightStyle(buttonHeight)"
     :title="labelPlacement === 'tooltip' ? '段落样式' : undefined"
   >
-    <ElDropdown
-      trigger="click"
-      placement="bottom-start"
-      popper-class="word-style-menu"
-      max-height="min(360px, 60dvh)"
-      :show-arrow="false"
-      :disabled="state.blockStyle === null"
-      @command="selectBlockStyle"
-    >
-      <ElButton
-        class="word-style-button"
-        :style="buttonHeightStyle(buttonHeight)"
-        :aria-label="'段落样式：' + styleLabel"
+    <div class="word-control-selector-slot">
+      <ElDropdown
+        trigger="click"
+        placement="bottom-start"
+        popper-class="word-style-menu"
+        max-height="min(360px, 60dvh)"
+        :show-arrow="false"
         :disabled="state.blockStyle === null"
+        @command="selectBlockStyle"
       >
-        <span :class="{ 'is-heading': typeof state.blockStyle === 'number' }">{{ styleLabel }}</span>
-        <span class="word-style-chevron" aria-hidden="true" />
-      </ElButton>
-      <template #dropdown>
-        <ElDropdownMenu>
-          <ElDropdownItem
-            v-for="option in blockStyleOptions"
-            :key="option.value"
-            :command="option.value"
-            :class="{ 'is-heading': typeof option.value === 'number' }"
-            role="menuitemradio"
-            :aria-checked="state.blockStyle === option.value"
-          >
-            {{ option.label }}
-          </ElDropdownItem>
-        </ElDropdownMenu>
-      </template>
-    </ElDropdown>
+        <ElButton
+          class="word-style-button"
+          :aria-label="'段落样式：' + styleLabel"
+          :disabled="state.blockStyle === null"
+        >
+          <span :class="{ 'is-heading': typeof state.blockStyle === 'number' }">{{ styleLabel }}</span>
+          <span class="word-style-chevron" aria-hidden="true" />
+        </ElButton>
+        <template #dropdown>
+          <ElDropdownMenu>
+            <ElDropdownItem
+              v-for="option in blockStyleOptions"
+              :key="option.value"
+              :command="option.value"
+              :class="{ 'is-heading': typeof option.value === 'number' }"
+              role="menuitemradio"
+              :aria-checked="state.blockStyle === option.value"
+            >
+              {{ option.label }}
+            </ElDropdownItem>
+          </ElDropdownMenu>
+        </template>
+      </ElDropdown>
+    </div>
   </ControlLabel>
 </template>
 

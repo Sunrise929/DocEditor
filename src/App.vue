@@ -4,14 +4,12 @@ import { ElConfigProvider } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import WordEditor from './components/WordEditor/WordEditor.vue'
 import WordRibbon from './components/WordRibbon/WordRibbon.vue'
-import { readLocalRibbonMenus } from './components/WordRibbon/customRibbonMenus'
 import WordTitleBar from './components/WordTitleBar/WordTitleBar.vue'
 import { provideWordControls, type WordEditorApi } from './components/WordControls/wordControlsContext'
 
 const wordEditor = shallowRef<WordEditorApi | null>(null)
 const { state } = provideWordControls(wordEditor)
 const ribbonPanelPinned = ref(true)
-const customMenus = ref(readLocalRibbonMenus())
 
 const syncFontSize = (size: number | null, available: boolean) => {
   state.fontSize = size
@@ -22,8 +20,8 @@ const syncFontSize = (size: number | null, available: boolean) => {
 <template>
   <ElConfigProvider :locale="zhCn">
     <div class="word-editor-shell">
-      <WordTitleBar :custom-menus="customMenus" />
-      <WordRibbon v-model:panel-pinned="ribbonPanelPinned" v-model:custom-menus="customMenus" />
+      <WordTitleBar />
+      <WordRibbon v-model:panel-pinned="ribbonPanelPinned" />
       <WordEditor
         ref="wordEditor"
         :show-rulers="state.showRulers"

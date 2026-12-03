@@ -1,8 +1,8 @@
-.word-control-button.el-button {
-  --el-fill-color-light: #e9f1fd;
-  --el-fill-color: #e9f1fd;
-
+.word-control-button.el-button,
+.word-control-selector,
+.word-control-geometry {
   --word-control-padding-block: 4;
+  --word-control-padding-inline: 10;
   --word-control-label-font-size: 13;
   --word-control-label-line-height: 1.2;
   --word-control-label-gap: 5;
@@ -10,10 +10,15 @@
   --word-control-icon-height: 36;
   --word-control-icon-color: #394150;
   --word-control-inner-height: calc(var(--word-control-height) - 2 * var(--word-control-padding-block));
+}
+
+.word-control-button.el-button {
+  --el-fill-color-light: #e9f1fd;
+  --el-fill-color: #e9f1fd;
 
   margin-left: 0;
   border-radius: 5px;
-  padding: calc(var(--word-control-padding-block) * 1px) 10px;
+  padding: calc(var(--word-control-padding-block) * 1px) calc(var(--word-control-padding-inline) * 1px);
   font-size: calc(var(--word-control-label-font-size) * 1px);
   font-weight: 400;
 }
@@ -51,6 +56,35 @@
   );
 
   flex-direction: column;
+}
+
+.word-control-selector {
+  --word-control-selector-slot-height: var(--word-control-height);
+  --word-control-selector-height: var(--word-control-height);
+
+  justify-content: center;
+}
+
+.word-control-selector[data-label-placement="bottom"] {
+  --word-control-selector-slot-height: max(0, var(--word-control-icon-space));
+  --word-control-selector-height: min(
+    var(--word-control-selector-slot-height),
+    max(18, calc(26 * var(--word-control-height-scale)))
+  );
+}
+
+.word-control-selector[data-label-placement="tooltip"] {
+  /* Match the alignment icon's 20px artwork, with room for legible text in compact rows. */
+  --word-control-selector-height: min(
+    var(--word-control-height),
+    max(18, calc(var(--word-control-inner-height) * 20 / var(--word-control-icon-height)))
+  );
+}
+
+.word-control-selector-slot {
+  display: flex;
+  height: calc(var(--word-control-selector-slot-height) * 1px);
+  align-items: center;
 }
 
 .word-control-caption {

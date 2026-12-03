@@ -4,28 +4,29 @@ import 'element-plus/es/components/button/style/css'
 import 'element-plus/es/components/input/style/css'
 import 'element-plus/es/components/message/style/css'
 import 'element-plus/es/components/message-box/style/css'
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { PageMarginsButton, ParagraphAlignLeftButton, RulerToggleButton, wordControls } from '../WordControls'
-import { newRibbonId, type CustomRibbonGroup, type CustomRibbonMenu } from './customRibbonMenus'
+import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, useId, watch } from 'vue'
+import { ribbonAbilities, type RibbonAbilityId } from '../WordControls/ribbonAbilities'
+import {
+  newRibbonId, readLocalRibbonMenus, writeLocalRibbonMenus,
+  type CustomRibbonArea, type CustomRibbonGroup, type CustomRibbonMenu,
+} from './customRibbonMenus'
 import WordRibbonArea from './WordRibbonArea.vue'
+import WordRibbonAreaLayoutDialog from './WordRibbonAreaLayoutDialog.vue'
+import { defaultRibbonAreaLayout, type RibbonAreaLayout } from './ribbonAreaLayout'
 
 defineOptions({ name: 'WordRibbon' })
 
 const panelPinned = defineModel<boolean>('panelPinned', { default: true })
-const customMenus = defineModel<CustomRibbonMenu[]>('customMenus', { required: true })
-const systemTabs = [
-  { id: '能力', name: '能力' },
-  { id: '临时', name: '临时' },
-]
-const tabs = computed(() => [...systemTabs, ...customMenus.value])
-const activeTab = ref<string | null>('能力')
+const customMenus = ref(readLocalRibbonMenus())
+const menuDrafts = shallowReactive(new Map<string, CustomRibbonGroup[]>())
+const capabilityTab = { id: '能力', name: '能力' }
+const tabs = computed(() => [capabilityTab, ...customMenus.value])
+const activeTab = ref<string | null>(capabilityTab.id)
 const activeMenu = computed(() => customMenus.value.find(menu => menu.id === activeTab.value))
-
-const previewControls = [
-  { control: PageMarginsButton, placement: 'bottom' },
-  { control: RulerToggleButton, placement: 'right' },
-  { control: ParagraphAlignLeftButton, placement: 'tooltip' },
-] as const
+const activeDraft = computed(() => activeMenu.value && menuDrafts.get(activeMenu.value.id))
+const activeGroups = computed(() => activeDraft.value ?? activeMenu.value?.groups ?? [])
+const editingMenu = computed(() => activeDraft.value !== undefined)
+const menuModeLabel = computed(() => editingMenu.value ? '保存工具栏' : '编辑工具栏')
 
 const renameInputId = useId()
 const renameTarget = ref<{ menuId: string; groupId?: string }>()
@@ -63,17 +64,29 @@ const handleTabClick = (tab: string, event: MouseEvent, nameToEdit?: string) => 
   }, 220)
 }
 
-const updateMenu = (id: string, update: (menu: CustomRibbonMenu) => CustomRibbonMenu) => {
-  customMenus.value = customMenus.value.map(menu => menu.id === id ? update(menu) : menu)
+const persistMenus = (menus: CustomRibbonMenu[]) => {
+  try {
+    writeLocalRibbonMenus(menus)
+  } catch {
+    ElMessage.error({ message: '工具栏设置保存失败，无法写入浏览器本地存储。', grouping: true })
+    return false
+  }
+  customMenus.value = menus
+  return true
+}
+
+const updateSavedMenu = (id: string, update: (menu: CustomRibbonMenu) => CustomRibbonMenu) =>
+  persistMenus(customMenus.value.map(menu => menu.id === id ? update(menu) : menu))
+
+const updateDraft = (id: string, update: (groups: CustomRibbonGroup[]) => CustomRibbonGroup[]) => {
+  const groups = menuDrafts.get(id)
+  if (groups) menuDrafts.set(id, update(groups))
 }
 
 const updateGroup = (
   menuId: string, groupId: string, update: (group: CustomRibbonGroup) => CustomRibbonGroup,
 ) => {
-  updateMenu(menuId, menu => ({
-    ...menu,
-    groups: menu.groups.map(group => group.id === groupId ? update(group) : group),
-  }))
+  updateDraft(menuId, groups => groups.map(group => group.id === groupId ? update(group) : group))
 }
 
 const nextRibbonName = (prefix: string, items: readonly { name: string }[]) => {
@@ -87,22 +100,21 @@ const addMenu = async () => {
   clearSingleClickTimer()
   const id = newRibbonId()
   const name = nextRibbonName('自定义', customMenus.value)
-  customMenus.value = [...customMenus.value, { id, name, groups: [] }]
+  const menu: CustomRibbonMenu = { id, name, groups: [] }
+  if (!persistMenus([...customMenus.value, menu])) return
+  menuDrafts.set(id, menu.groups)
   activeTab.value = id
   await nextTick()
   document.getElementById('word-tab-' + id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-const addGroup = async (menu: CustomRibbonMenu) => {
+const addGroup = async (menuId: string) => {
   const id = newRibbonId()
-  updateMenu(menu.id, current => ({
-    ...current,
-    groups: [...current.groups, {
-      id,
-      name: nextRibbonName('分类', current.groups),
-      areas: [{ id: newRibbonId() }],
-    }],
-  }))
+  updateDraft(menuId, groups => [...groups, {
+    id,
+    name: nextRibbonName('分类', groups),
+    areas: [{ id: newRibbonId() }],
+  }])
   await nextTick()
   document.getElementById('word-ribbon-group-' + id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
@@ -131,20 +143,31 @@ const confirmDeletion = (title: string, message: string) => {
 const deleteMenu = async (id: string) => {
   const menu = customMenus.value.find(item => item.id === id)
   if (!menu || !await confirmDeletion('删除菜单', '确定要删除菜单「' + menu.name + '」及其下的分类吗？')) return
-  customMenus.value = customMenus.value.filter(item => item.id !== menu.id)
-  if (activeTab.value === menu.id) activeTab.value = '能力'
+  if (!persistMenus(customMenus.value.filter(item => item.id !== menu.id))) return
+  menuDrafts.delete(menu.id)
+  if (activeTab.value === menu.id) activeTab.value = capabilityTab.id
 }
 
-const deleteGroup = async (menu: CustomRibbonMenu, group: CustomRibbonGroup) => {
+const deleteGroup = async (menuId: string, group: CustomRibbonGroup) => {
   if (!await confirmDeletion('删除分类', '确定要删除分类「' + group.name + '」吗？')) return
-  updateMenu(menu.id, current => ({
-    ...current,
-    groups: current.groups.filter(item => item.id !== group.id),
-  }))
+  updateDraft(menuId, groups => groups.filter(item => item.id !== group.id))
 }
 
-const editArea = () => {
-  ElMessage.info({ message: '区的内容编辑尚未开放。', grouping: true })
+const layoutDialog = ref<InstanceType<typeof WordRibbonAreaLayoutDialog> | null>(null)
+let layoutTarget: { menuId: string; groupId: string; areaId: string } | undefined
+
+const editAreaLayout = (menuId: string, groupId: string, area: CustomRibbonArea) => {
+  layoutTarget = { menuId, groupId, areaId: area.id }
+  layoutDialog.value?.show(area.layout ?? defaultRibbonAreaLayout, area.abilityIds ?? [])
+}
+
+const applyAreaLayout = (layout: RibbonAreaLayout, abilityIds: RibbonAbilityId[]) => {
+  if (!layoutTarget) return
+  const { menuId, groupId, areaId } = layoutTarget
+  updateGroup(menuId, groupId, group => ({
+    ...group,
+    areas: group.areas?.map(area => area.id === areaId ? { ...area, layout, abilityIds } : area),
+  }))
 }
 
 const deleteArea = async (menuId: string, group: CustomRibbonGroup, areaId: string, index: number) => {
@@ -165,8 +188,29 @@ const finishRename = () => {
   const name = renameDraft.value.trim()
   if (!name) return
 
-  if (target.groupId) updateGroup(target.menuId, target.groupId, group => ({ ...group, name }))
-  else updateMenu(target.menuId, menu => ({ ...menu, name }))
+  if (target.groupId) {
+    updateGroup(target.menuId, target.groupId, group => ({ ...group, name }))
+    return
+  }
+  const menu = customMenus.value.find(item => item.id === target.menuId)
+  if (menu && name !== menu.name) updateSavedMenu(menu.id, current => ({ ...current, name }))
+}
+
+const toggleMenuEditing = (menu: CustomRibbonMenu) => {
+  clearSingleClickTimer()
+  finishRename()
+  const groups = menuDrafts.get(menu.id)
+  if (!groups) {
+    menuDrafts.set(menu.id, menu.groups)
+    return
+  }
+  const nonEmptyGroups = groups.flatMap(group => {
+    const areas = group.areas?.filter(area => area.abilityIds?.length)
+    return areas?.length ? [{ ...group, areas }] : []
+  })
+  if (!updateSavedMenu(menu.id, current => ({ ...current, groups: nonEmptyGroups }))) return
+  menuDrafts.delete(menu.id)
+  ElMessage.success({ message: '工具栏设置已保存', grouping: true })
 }
 
 const startRename = async (menuId: string, name: string, groupId?: string) => {
@@ -181,9 +225,11 @@ const startRename = async (menuId: string, name: string, groupId?: string) => {
   input?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
+const canRenameTab = (id: string) => activeTab.value === id && menuDrafts.has(id)
+
 const renameTab = (id: string, name: string) => {
+  if (!canRenameTab(id)) return
   clearSingleClickTimer()
-  activeTab.value = id
   return startRename(id, name)
 }
 
@@ -236,7 +282,7 @@ onBeforeUnmount(clearSingleClickTimer)
             @keydown.f2="'groups' in tab && renameTab(tab.id, tab.name)"
           >
             <span
-              v-if="'groups' in tab"
+              v-if="canRenameTab(tab.id)"
               class="word-ribbon-tab-name"
               @click.stop="handleTabClick(tab.id, $event, tab.name)"
             >{{ tab.name }}</span>
@@ -253,16 +299,6 @@ onBeforeUnmount(clearSingleClickTimer)
             @keydown.enter="finishRenameOnKey"
             @keydown.esc.stop="finishRenameOnKey"
           />
-          <ElButton
-            v-if="'groups' in tab && renamingId !== tab.id"
-            text bg
-            class="word-ribbon-round-action word-ribbon-delete-button"
-            :aria-label="'删除菜单 ' + tab.name"
-            title="删除菜单"
-            @click="deleteMenu(tab.id)"
-          >
-            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6m0-6-6 6" /></svg>
-          </ElButton>
         </div>
       </nav>
       <ElButton text class="word-ribbon-add-button" aria-label="新增菜单" title="新增菜单" @click="addMenu">
@@ -282,20 +318,15 @@ onBeforeUnmount(clearSingleClickTimer)
         role="tabpanel"
         :aria-labelledby="'word-tab-' + activeTab"
       >
-        <template v-if="activeTab === '能力'">
-          <div v-for="(control, index) in wordControls" :key="index" class="word-component-control">
-            <component :is="control" />
-          </div>
-        </template>
-        <template v-else-if="activeTab === '临时'">
-          <div v-for="{ control, placement } in previewControls" :key="placement" class="word-component-control">
-            <component :is="control" :button-height="50" :label-placement="placement" />
+        <template v-if="activeTab === capabilityTab.id">
+          <div v-for="ability in ribbonAbilities" :key="ability.id" class="word-component-control">
+            <component :is="ability.component" />
           </div>
         </template>
         <template v-else-if="activeMenu">
-          <div v-if="activeMenu.groups.length" class="word-ribbon-custom-groups">
+          <div v-if="activeGroups.length" class="word-ribbon-custom-groups">
             <section
-              v-for="group in activeMenu.groups"
+              v-for="group in activeGroups"
               :key="group.id"
               :id="'word-ribbon-group-' + group.id"
               class="word-ribbon-custom-group"
@@ -306,10 +337,14 @@ onBeforeUnmount(clearSingleClickTimer)
                   v-for="(area, index) in group.areas"
                   :key="area.id"
                   :number="index + 1"
-                  @edit="editArea"
+                  :editing="editingMenu"
+                  :layout="area.layout"
+                  :ability-ids="area.abilityIds"
+                  @edit-layout="editAreaLayout(activeMenu.id, group.id, area)"
                   @remove="deleteArea(activeMenu.id, group, area.id, index)"
                 />
                 <ElButton
+                  v-if="editingMenu"
                   text
                   class="word-ribbon-add-button word-ribbon-area-add"
                   aria-label="新增区"
@@ -321,7 +356,7 @@ onBeforeUnmount(clearSingleClickTimer)
               </div>
               <div class="word-ribbon-custom-group-footer">
                 <ElInput
-                  v-if="renamingId === group.id"
+                  v-if="editingMenu && renamingId === group.id"
                   :id="renameInputId"
                   v-model="renameDraft"
                   size="small"
@@ -332,29 +367,62 @@ onBeforeUnmount(clearSingleClickTimer)
                   @keydown.esc.stop="finishRenameOnKey"
                 />
                 <ElButton
+                  v-if="editingMenu"
                   text
                   class="word-ribbon-custom-group-name"
                   :class="{ 'is-renaming': renamingId === group.id }"
                   @click="startRename(activeMenu.id, group.name, group.id)"
                 >{{ group.name }}</ElButton>
+                <span v-else class="word-ribbon-custom-group-name">{{ group.name }}</span>
               </div>
               <ElButton
+                v-if="editingMenu"
                 text bg
                 class="word-ribbon-round-action word-ribbon-delete-button"
                 :aria-label="'删除分类 ' + group.name"
                 title="删除分类"
-                @click="deleteGroup(activeMenu, group)"
+                @click="deleteGroup(activeMenu.id, group)"
               >
                 <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6m0-6-6 6" /></svg>
               </ElButton>
             </section>
           </div>
-          <ElButton text class="word-ribbon-add-button word-ribbon-group-add" aria-label="新增分类" title="新增分类" @click="addGroup(activeMenu)">
+          <ElButton
+            v-if="editingMenu"
+            text
+            class="word-ribbon-add-button word-ribbon-group-add"
+            aria-label="新增分类"
+            title="新增分类"
+            @click="addGroup(activeMenu.id)"
+          >
             <span class="word-ribbon-plus-icon" aria-hidden="true" />
+          </ElButton>
+          <ElButton
+            text bg
+            class="word-ribbon-round-action word-ribbon-delete-button word-ribbon-menu-delete-button"
+            :aria-label="'删除菜单 ' + activeMenu.name"
+            title="删除菜单"
+            @click="deleteMenu(activeMenu.id)"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6m0-6-6 6" /></svg>
+          </ElButton>
+          <ElButton
+            text bg
+            class="word-ribbon-round-action word-ribbon-menu-mode-button"
+            :class="{ 'is-save-action': editingMenu }"
+            :aria-label="menuModeLabel"
+            :title="menuModeLabel"
+            @click="toggleMenuEditing(activeMenu)"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path v-if="editingMenu" d="M3 2.5h8.5L13.5 4.5v9H3zM5.5 2.5v4h5v-4m-5 11v-4h5v4" />
+              <path v-else d="m3 11.25 7.6-7.6 2 2L5 13.25l-2 .5v-2.5ZM9.4 4.85l2 2" />
+            </svg>
           </ElButton>
         </template>
       </div>
     </div>
+    <WordRibbonAreaLayoutDialog ref="layoutDialog" @apply="applyAreaLayout" />
   </div>
 </template>
 

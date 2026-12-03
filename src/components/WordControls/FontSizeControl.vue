@@ -55,51 +55,54 @@ const selectFontPreset = (size: unknown) => {
     label="字号"
     :placement="labelPlacement"
     as="div"
+    class="word-control-selector"
+    :style="buttonHeightStyle(buttonHeight)"
     :title="labelPlacement === 'tooltip' ? '字号' : undefined"
   >
-    <div
-      ref="fontSizeControl"
-      class="word-font-size-control"
-      :style="buttonHeightStyle(buttonHeight)"
-      @focusout="handleFontSizeFocusOut"
-    >
-      <ElInput
-        v-model="fontSizeDraft"
-        inputmode="decimal"
-        aria-label="字号（pt）"
-        placeholder="字号"
-        :disabled="!state.canSetFontSize"
-        @input="fontSizeEdited = true"
-        @keydown.enter.prevent="commitFontSize(true)"
-        @keydown.down.prevent="fontSizeMenu?.handleOpen()"
-      />
-      <ElDropdown
-        ref="fontSizeMenu"
-        trigger="click"
-        placement="bottom-end"
-        :popper-class="'word-font-size-menu ' + fontSizeMenuClass"
-        max-height="min(360px, 60dvh)"
-        :show-arrow="false"
-        :disabled="!state.canSetFontSize"
-        @command="selectFontPreset"
+    <div class="word-control-selector-slot">
+      <div
+        ref="fontSizeControl"
+        class="word-font-size-control"
+        @focusout="handleFontSizeFocusOut"
       >
-        <ElButton text class="word-font-size-toggle" aria-label="选择字号" :disabled="!state.canSetFontSize">
-          <span class="word-style-chevron" aria-hidden="true" />
-        </ElButton>
-        <template #dropdown>
-          <ElDropdownMenu>
-            <ElDropdownItem
-              v-for="size in fontSizes"
-              :key="size"
-              :command="size"
-              role="menuitemradio"
-              :aria-checked="state.fontSize === size"
-            >
-              {{ size }}
-            </ElDropdownItem>
-          </ElDropdownMenu>
-        </template>
-      </ElDropdown>
+        <ElInput
+          v-model="fontSizeDraft"
+          inputmode="decimal"
+          aria-label="字号（pt）"
+          placeholder="字号"
+          :disabled="!state.canSetFontSize"
+          @input="fontSizeEdited = true"
+          @keydown.enter.prevent="commitFontSize(true)"
+          @keydown.down.prevent="fontSizeMenu?.handleOpen()"
+        />
+        <ElDropdown
+          ref="fontSizeMenu"
+          trigger="click"
+          placement="bottom-end"
+          :popper-class="'word-font-size-menu ' + fontSizeMenuClass"
+          max-height="min(360px, 60dvh)"
+          :show-arrow="false"
+          :disabled="!state.canSetFontSize"
+          @command="selectFontPreset"
+        >
+          <ElButton text class="word-font-size-toggle" aria-label="选择字号" :disabled="!state.canSetFontSize">
+            <span class="word-style-chevron" aria-hidden="true" />
+          </ElButton>
+          <template #dropdown>
+            <ElDropdownMenu>
+              <ElDropdownItem
+                v-for="size in fontSizes"
+                :key="size"
+                :command="size"
+                role="menuitemradio"
+                :aria-checked="state.fontSize === size"
+              >
+                {{ size }}
+              </ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
+      </div>
     </div>
   </ControlLabel>
 </template>

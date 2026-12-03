@@ -1,5 +1,10 @@
+import { isRibbonAbilityId, type RibbonAbilityId } from '../WordControls/ribbonAbilities'
+import { isRibbonAreaLayout, type RibbonAreaLayout } from './ribbonAreaLayout'
+
 export type CustomRibbonArea = {
   id: string
+  layout?: RibbonAreaLayout
+  abilityIds?: RibbonAbilityId[]
 }
 
 export type CustomRibbonGroup = {
@@ -22,19 +27,32 @@ export const newRibbonId = () => {
   return 'custom-' + id
 }
 
-const hasRibbonId = (value: unknown): value is CustomRibbonArea =>
+const hasRibbonId = (value: unknown): value is { id: string } =>
   typeof value === 'object' && value !== null
   && 'id' in value && typeof value.id === 'string' && value.id.startsWith('custom-')
 
 const isNamedItem = (value: unknown): value is { id: string; name: string } =>
   hasRibbonId(value) && 'name' in value && typeof value.name === 'string' && value.name.trim().length > 0
 
-const hasUniqueIds = (items: CustomRibbonArea[]) =>
+const isCustomArea = (value: unknown): value is CustomRibbonArea => {
+  if (!hasRibbonId(value)) return false
+  const layout = 'layout' in value ? value.layout : undefined
+  const abilityIds = 'abilityIds' in value ? value.abilityIds : []
+  return Array.isArray(abilityIds) && abilityIds.every(isRibbonAbilityId)
+    && new Set(abilityIds).size === abilityIds.length
+    && (layout === undefined || (
+      isRibbonAreaLayout(layout) && (
+        !layout.rowSizes || layout.rowSizes.reduce((total, size) => total + size, 0) === abilityIds.length
+      )
+    ))
+}
+
+const hasUniqueIds = (items: { id: string }[]) =>
   new Set(items.map(item => item.id)).size === items.length
 
 const isCustomGroup = (value: unknown): value is CustomRibbonGroup =>
   isNamedItem(value) && (!('areas' in value) || (
-    Array.isArray(value.areas) && value.areas.every(hasRibbonId) && hasUniqueIds(value.areas)
+    Array.isArray(value.areas) && value.areas.every(isCustomArea) && hasUniqueIds(value.areas)
   ))
 
 const isCustomMenu = (value: unknown): value is CustomRibbonMenu =>

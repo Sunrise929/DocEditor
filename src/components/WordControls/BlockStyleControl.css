@@ -1,8 +1,10 @@
 .word-style-button.el-button {
   width: 124px;
-  padding: 4px 8px;
+  height: calc(var(--word-control-selector-height) * 1px);
+  padding: 0 8px;
   font-size: 13px;
   font-weight: 400;
+  transition-property: color, background-color, border-color, box-shadow;
 }
 
 .word-style-button.el-button > span {
