@@ -11,6 +11,7 @@ import {
   CellLowerLineButton, CellUpperLineButton, CellDashedLineButton, CellDashSolidLineButton,
   CellDiagonalLineButton, CellDoubleLineButton, RemoveCellLineButton, ToggleGridlinesButton,
   RulerToggleButton, PageMarginsButton, PageOrientationButton, SectionMenuButton, DocumentComparisonButton,
+  HeadingNumberHighlightButton, ParagraphMarksToggleButton,
 } from './index'
 
 type RibbonAbilityConfig = {
@@ -67,6 +68,8 @@ export const ribbonAbilities = [
   { id: 'page-orientation', label: '纸张方向', component: PageOrientationButton },
   { id: 'sections', label: '分节', component: SectionMenuButton },
   { id: 'document-comparison', label: '变动比对', component: DocumentComparisonButton },
+  { id: 'highlight-heading-numbers', label: '高亮标题序号', component: HeadingNumberHighlightButton },
+  { id: 'paragraph-marks', label: '显示/隐藏段落标记', component: ParagraphMarksToggleButton },
 ] as const satisfies readonly RibbonAbilityConfig[]
 
 export type RibbonAbilityId = (typeof ribbonAbilities)[number]['id']

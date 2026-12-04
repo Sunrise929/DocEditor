@@ -95,12 +95,16 @@ const props = withDefaults(defineProps<{
   showTableGridlines?: boolean
   showCellAlignment?: boolean
   showDocumentComparison?: boolean
+  highlightHeadingNumbers?: boolean
+  showParagraphMarks?: boolean
   ribbonPanelPinned?: boolean
 }>(), {
   showRulers: true,
   showTableGridlines: true,
   showCellAlignment: false,
   showDocumentComparison: false,
+  highlightHeadingNumbers: false,
+  showParagraphMarks: true,
   ribbonPanelPinned: true,
 })
 
@@ -1582,6 +1586,8 @@ defineExpose({
       'is-cell-alignment-visible': showCellAlignment,
       'has-comment-lane': commentLaneVisible,
       'has-comparison-lane': showDocumentComparison,
+      'has-highlighted-heading-numbers': highlightHeadingNumbers,
+      'has-hidden-paragraph-marks': !showParagraphMarks,
     }"
     :style="{
       '--document-width': `${documentWidth}mm`,

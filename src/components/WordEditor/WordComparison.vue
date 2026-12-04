@@ -271,7 +271,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="word-comparison-caption" role="status">
         {{ message || (changes.length ? `共 ${changes.length} 项变动` : pending ? '' : '与已保存文档一致') }}
-        <span v-if="pending" class="word-comparison-pending">有新改动，待更新</span>
+        <span v-if="pending" class="word-comparison-pending">有新改动，停止编辑后5秒更新</span>
       </div>
     </div>
 

@@ -66,6 +66,10 @@
   content: "↵";
 }
 
+.has-hidden-paragraph-marks .word-paragraph-end {
+  display: none;
+}
+
 [data-comment-thread] {
   background: #fff0b9;
 }
@@ -162,6 +166,13 @@
 
 [data-number-editing] [aria-invalid="true"] {
   outline-color: #b42318;
+}
+
+@media screen {
+  .has-highlighted-heading-numbers [data-heading-number] > [data-number-text] {
+    border-radius: 2px;
+    background-color: #fff0a6;
+  }
 }
 
 [data-page-content] div:has(> table[data-document-table]) {

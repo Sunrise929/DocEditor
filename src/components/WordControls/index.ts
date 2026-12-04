@@ -10,11 +10,13 @@ import SplitTableButton from './SplitTableButton.vue'
 import TableBordersButton from './TableBordersButton.vue'
 import TableColumnSettingsButton from './TableColumnSettingsButton.vue'
 import DocumentComparisonButton from './DocumentComparisonButton.vue'
+import HeadingNumberHighlightButton from './HeadingNumberHighlightButton.vue'
+import ParagraphMarksToggleButton from './ParagraphMarksToggleButton.vue'
 
 export {
   BlockStyleControl, FontSizeControl, RulerToggleButton, PageMarginsButton, PageOrientationButton,
   SectionMenuButton, InsertTableButton, MergeTableButton, SplitTableButton, TableBordersButton,
-  TableColumnSettingsButton, DocumentComparisonButton,
+  TableColumnSettingsButton, DocumentComparisonButton, HeadingNumberHighlightButton, ParagraphMarksToggleButton,
 }
 export * from './inlineFormatButtons'
 export * from './paragraphAlignmentButtons'
