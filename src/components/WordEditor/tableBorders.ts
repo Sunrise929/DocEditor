@@ -83,14 +83,14 @@ export const tableBorderCss = (value: unknown) => {
   }))
 }
 
-const tablePerimeter = (table: ProseMirrorNode, position: number, decorations: Decoration[]) => {
+export const tableCellPerimeters = (table: ProseMirrorNode) => {
   const { lines } = readTableBorders(table.attrs.borders)
   const horizontal = !sameLine(lines.top, lines.horizontal) || !sameLine(lines.bottom, lines.horizontal)
   const vertical = !sameLine(lines.left, lines.vertical) || !sameLine(lines.right, lines.vertical)
-  if (!horizontal && !vertical) return
+  const perimeter = new Map<number, Set<string>>()
+  if (!horizontal && !vertical) return perimeter
 
   const map = TableMap.get(table)
-  const perimeter = new Map<number, Set<string>>()
   const addEdge = (index: number, edge: (typeof outside)[number]) => {
     const offset = map.map[index]
     if (!offset) return
@@ -111,6 +111,11 @@ const tablePerimeter = (table: ProseMirrorNode, position: number, decorations: D
       addEdge((row + 1) * map.width - 1, 'right')
     }
   }
+  return perimeter
+}
+
+const tablePerimeter = (table: ProseMirrorNode, position: number, decorations: Decoration[]) => {
+  const perimeter = tableCellPerimeters(table)
   if (!perimeter.size) return
 
   table.forEach((row, rowOffset) => {

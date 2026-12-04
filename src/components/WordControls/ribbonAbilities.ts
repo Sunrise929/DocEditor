@@ -10,7 +10,7 @@ import {
   CellAlignBottomLeftButton, CellAlignBottomCenterButton, CellAlignBottomRightButton, ToggleCellAlignmentButton,
   CellLowerLineButton, CellUpperLineButton, CellDashedLineButton, CellDashSolidLineButton,
   CellDiagonalLineButton, CellDoubleLineButton, RemoveCellLineButton, ToggleGridlinesButton,
-  RulerToggleButton, PageMarginsButton, PageOrientationButton, SectionMenuButton,
+  RulerToggleButton, PageMarginsButton, PageOrientationButton, SectionMenuButton, DocumentComparisonButton,
 } from './index'
 
 type RibbonAbilityConfig = {
@@ -66,6 +66,7 @@ export const ribbonAbilities = [
   { id: 'page-margins', label: '页边距', component: PageMarginsButton },
   { id: 'page-orientation', label: '纸张方向', component: PageOrientationButton },
   { id: 'sections', label: '分节', component: SectionMenuButton },
+  { id: 'document-comparison', label: '变动比对', component: DocumentComparisonButton },
 ] as const satisfies readonly RibbonAbilityConfig[]
 
 export type RibbonAbilityId = (typeof ribbonAbilities)[number]['id']

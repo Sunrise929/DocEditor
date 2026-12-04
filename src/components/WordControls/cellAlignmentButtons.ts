@@ -2,21 +2,20 @@ import { h } from 'vue'
 import { ElButton, ElTooltip } from 'element-plus'
 import 'element-plus/es/components/button/style/css'
 import 'element-plus/es/components/tooltip/style/css'
+import { cellAlignmentLabel } from '../WordEditor/alignmentLabels'
 import type { TableCellAlignment } from '../WordEditor/documentTable'
 import ControlLabel from './ControlLabel.vue'
 import { buttonHeightStyle } from './buttonHeight'
 import { defineWordControl, preserveEditorSelection } from './defineWordControl'
 import './cellAlignmentButtons.css'
 
-const verticalLabels = { top: '靠上', middle: '中部', bottom: '靠下' }
-const horizontalLabels = { left: '左对齐', center: '居中对齐', right: '右对齐' }
 const verticalPosition = { top: 'start', middle: 'center', bottom: 'end' }
 const horizontalPosition = { left: 'start', center: 'center', right: 'end' }
 
 const alignmentButton = (
   name: string, verticalAlign: TableCellAlignment['verticalAlign'], textAlign: TableCellAlignment['textAlign'],
 ) => {
-  const label = verticalLabels[verticalAlign] + horizontalLabels[textAlign]
+  const label = cellAlignmentLabel(verticalAlign, textAlign)
   const style = { alignContent: verticalPosition[verticalAlign], justifyItems: horizontalPosition[textAlign] }
   return defineWordControl(name, ({ state, editor }, { labelPlacement: placement, buttonHeight }) => h(ElButton, {
     text: true,

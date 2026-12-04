@@ -17,6 +17,7 @@ import 'element-plus/es/components/message/style/css'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import WordComments from './WordComments.vue'
+import WordComparison from './WordComparison.vue'
 import WordRulers from '../WordRulers/WordRulers.vue'
 import WordEditorContextMenu from './WordEditorContextMenu.vue'
 import WordTableInsertControls from './WordTableInsertControls.vue'
@@ -26,6 +27,7 @@ import {
   BlockFontSize, InlineTextStyle, parseFontSize, readSelectionFontSize, setFontSizeAtCursor, setFontSizeInCells,
 } from './blockFontSize'
 import { isEmptyCell, ProtectRuledCells, readCellLine, type CellLine, type CellLineState } from './cellLines'
+import { ComparisonHighlights, paginationReflowKey } from './comparisonHighlights'
 import { DocumentComment, retainCommentDraftOnMove, setContentWithComments } from './documentComments'
 import {
   createBlankDocument, currentSection, DocumentSection, documentLayout, documentPageElements, emptyPage, forEachDocumentPage,
@@ -85,17 +87,20 @@ const emit = defineEmits<{
   tableSplitDisabledReasonChange: [reason: string | null]
   tableCellAlignmentChange: [state: TableCellAlignmentState]
   tableCellLineChange: [state: CellLineState]
+  closeDocumentComparison: []
 }>()
 
 const props = withDefaults(defineProps<{
   showRulers?: boolean
   showTableGridlines?: boolean
   showCellAlignment?: boolean
+  showDocumentComparison?: boolean
   ribbonPanelPinned?: boolean
 }>(), {
   showRulers: true,
   showTableGridlines: true,
   showCellAlignment: false,
+  showDocumentComparison: false,
   ribbonPanelPinned: true,
 })
 
@@ -522,6 +527,7 @@ const Pagination = Extension.create({
             // Reflow from a table edit belongs to the same undo event.
             const origin = tableStructureHistory.getState(editorView.state)
             if (origin) transaction.setMeta('appendedTransaction', origin)
+            if (!transaction.getMeta(paginationReflowKey)) transaction.setMeta(paginationReflowKey, true)
             internalDispatch = true
             try {
               editorView.dispatch(transaction)
@@ -627,6 +633,7 @@ const Pagination = Extension.create({
           }
 
           const preserveMovedSelection = (transaction: Transaction, from: number, to: number, destination: number) => {
+            transaction.setMeta(paginationReflowKey, { from, to, destination })
             retainCommentDraftOnMove(transaction, from, to, destination)
             const { selection } = editorView.state
             if (!(selection instanceof TextSelection)) return
@@ -959,6 +966,7 @@ const editor = useEditor({
     BlockFontSize,
     InlineTextStyle,
     DocumentComment,
+    ComparisonHighlights,
     PaginatedDocument,
     DocumentSection,
     sectionControls((id) => openSectionRename(id)),
@@ -1573,6 +1581,7 @@ defineExpose({
       'is-table-gridlines-hidden': !showTableGridlines,
       'is-cell-alignment-visible': showCellAlignment,
       'has-comment-lane': commentLaneVisible,
+      'has-comparison-lane': showDocumentComparison,
     }"
     :style="{
       '--document-width': `${documentWidth}mm`,
@@ -1600,6 +1609,12 @@ defineExpose({
     <main class="document-workspace">
       <EditorContent v-if="editor" :editor="editor" class="paginated-editor" />
       <WordComments v-if="editor" :editor="editor" @lane-change="commentLaneVisible = $event" />
+      <WordComparison
+        v-if="editor && showDocumentComparison"
+        :editor="editor"
+        :comment-lane-visible="commentLaneVisible"
+        @close="emit('closeDocumentComparison')"
+      />
     </main>
     <div class="word-section-status" :title="sectionLabel(sectionStatus.number, sectionStatus.name)">
       <span>{{ sectionLabel(sectionStatus.number, sectionStatus.name) }}</span>

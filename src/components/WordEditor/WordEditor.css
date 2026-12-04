@@ -6,15 +6,22 @@
   --word-table-gridline-color: #cbd0d8;
   --word-comment-card-width: 252px;
   --word-comment-lane: 0px;
+  --word-comparison-card-width: 258px;
+  --word-comparison-lane: 0px;
+  --word-side-lanes: calc(var(--word-comment-lane) + var(--word-comparison-lane));
 
   position: relative;
-  min-width: calc(var(--document-width) + 64px + var(--word-comment-lane));
+  min-width: calc(var(--document-width) + 64px + var(--word-side-lanes));
   min-height: calc(100vh - var(--word-ribbon-bottom));
   background: #e5e7eb;
 }
 
 .word-editor-canvas.has-comment-lane {
   --word-comment-lane: calc(var(--word-comment-card-width) + 12px);
+}
+
+.word-editor-canvas.has-comparison-lane {
+  --word-comparison-lane: calc(var(--word-comparison-card-width) + 12px);
 }
 
 .word-editor-canvas.is-ribbon-panel-pinned {
@@ -30,7 +37,7 @@
   min-height: calc(100vh - 176px);
   overflow-x: auto;
   background: #e5e7eb;
-  padding: var(--document-padding-block) calc(32px + var(--word-comment-lane)) var(--document-padding-block) 32px;
+  padding: var(--document-padding-block) calc(32px + var(--word-side-lanes)) var(--document-padding-block) 32px;
 }
 
 [data-document-root] {

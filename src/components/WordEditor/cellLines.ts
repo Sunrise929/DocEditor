@@ -19,6 +19,9 @@ const drawings = {
 
 export type CellLine = keyof typeof drawings
 export type CellLineState = { available: boolean; line: CellLine | null; canRemove: boolean }
+export const cellLineLabels: Record<CellLine, string> = {
+  lower: '下划线', upper: '上实线', dashed: '虚线', dashSolid: '虚实线', diagonal: '斜线', double: '双实线',
+}
 
 export const readCellLine = (value: unknown): CellLine | null =>
   typeof value === 'string' && Object.hasOwn(drawings, value) ? value as CellLine : null

@@ -2,7 +2,7 @@ import { h, type VNode } from 'vue'
 import { ElButton, ElTooltip } from 'element-plus'
 import 'element-plus/es/components/button/style/css'
 import 'element-plus/es/components/tooltip/style/css'
-import { cellLineImages, type CellLine } from '../WordEditor/cellLines'
+import { cellLineImages, cellLineLabels, type CellLine } from '../WordEditor/cellLines'
 import type { ControlLabelPlacement } from './controlLabelPlacement'
 import ControlLabel from './ControlLabel.vue'
 import { buttonHeightStyle } from './buttonHeight'
@@ -14,8 +14,9 @@ const withTooltip = (label: string, placement: ControlLabelPlacement, button: ()
     content: label, disabled: placement !== 'tooltip', placement: 'top', popperClass: 'word-cell-line-tooltip', showAfter: 200, enterable: false,
   }, { default: () => h('span', { class: 'word-cell-line-control' }, [button()]) })
 
-const lineButton = (name: string, line: CellLine | null, label: string) =>
-  defineWordControl(name, ({ state, editor }, { labelPlacement: placement, buttonHeight }) => withTooltip(label, placement, () => h(ElButton, {
+const lineButton = (name: string, line: CellLine | null) => {
+  const label = line ? cellLineLabels[line] : '删除线'
+  return defineWordControl(name, ({ state, editor }, { labelPlacement: placement, buttonHeight }) => withTooltip(label, placement, () => h(ElButton, {
     text: true,
     style: buttonHeightStyle(buttonHeight),
     class: 'word-control-button',
@@ -33,14 +34,15 @@ const lineButton = (name: string, line: CellLine | null, label: string) =>
       }),
     }),
   })))
+}
 
-export const CellLowerLineButton = lineButton('CellLowerLineButton', 'lower', '下划线')
-export const CellUpperLineButton = lineButton('CellUpperLineButton', 'upper', '上实线')
-export const CellDashedLineButton = lineButton('CellDashedLineButton', 'dashed', '虚线')
-export const CellDashSolidLineButton = lineButton('CellDashSolidLineButton', 'dashSolid', '虚实线')
-export const CellDiagonalLineButton = lineButton('CellDiagonalLineButton', 'diagonal', '斜线')
-export const CellDoubleLineButton = lineButton('CellDoubleLineButton', 'double', '双实线')
-export const RemoveCellLineButton = lineButton('RemoveCellLineButton', null, '删除线')
+export const CellLowerLineButton = lineButton('CellLowerLineButton', 'lower')
+export const CellUpperLineButton = lineButton('CellUpperLineButton', 'upper')
+export const CellDashedLineButton = lineButton('CellDashedLineButton', 'dashed')
+export const CellDashSolidLineButton = lineButton('CellDashSolidLineButton', 'dashSolid')
+export const CellDiagonalLineButton = lineButton('CellDiagonalLineButton', 'diagonal')
+export const CellDoubleLineButton = lineButton('CellDoubleLineButton', 'double')
+export const RemoveCellLineButton = lineButton('RemoveCellLineButton', null)
 
 export const cellLineButtons = [
   CellLowerLineButton, CellUpperLineButton, CellDashedLineButton, CellDashSolidLineButton,

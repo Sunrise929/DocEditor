@@ -1,0 +1,211 @@
+.word-comparison-layer {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+
+.word-comparison-status,
+.word-comparison-page {
+  position: absolute;
+  width: var(--word-comparison-card-width);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  color: #273142;
+}
+
+.word-comparison-status {
+  z-index: 1;
+  padding: 7px 10px;
+  border: 1px solid #cfd9ea;
+  border-radius: 7px;
+  background: #f5f8ff;
+  pointer-events: auto;
+}
+
+.word-comparison-status-row,
+.word-comparison-card-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.word-comparison-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.word-comparison-nav button {
+  width: 22px;
+  border-radius: 4px;
+  color: #3f526f;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+.word-comparison-nav button:not(:disabled):hover {
+  background: #dfe9fb;
+  color: #185abd;
+}
+
+.word-comparison-nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.word-comparison-caption {
+  color: #586880;
+  font-size: 12px;
+}
+
+.word-comparison-pending {
+  margin-inline-start: 6px;
+}
+
+.word-comparison-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 3px 4px 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.word-comparison-page:hover,
+.word-comparison-page:focus-within {
+  pointer-events: auto;
+}
+
+.word-comparison-card {
+  flex: none;
+  border: 1px solid #d7dfea;
+  border-inline-start: 3px solid #7897cb;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 4px rgb(15 23 42 / 8%);
+  pointer-events: auto;
+}
+
+.word-comparison-card[data-change-kind="insert"] {
+  border-inline-start-color: #448477;
+}
+
+.word-comparison-card[data-change-kind="delete"] {
+  border-inline-start-color: #ba6262;
+}
+
+.word-comparison-card.is-active {
+  border-color: #185abd;
+  background: #f3f7ff;
+}
+
+.word-comparison-card-main {
+  display: grid;
+  width: 100%;
+  padding: 7px 9px 2px;
+  gap: 3px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.word-comparison-card-label > span {
+  color: #586880;
+  font-size: 12px;
+}
+
+.word-comparison-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.word-comparison-detail {
+  margin: 1px 9px 5px;
+  color: #185abd;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.word-comparison-detail:hover {
+  text-decoration: underline;
+}
+
+.word-comparison-details {
+  display: grid;
+  gap: 14px;
+  max-height: min(60vh, 620px);
+  overflow: auto;
+}
+
+.word-comparison-details > section {
+  padding-top: 12px;
+  border-top: 1px solid #e0e6ee;
+}
+
+.word-comparison-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.word-comparison-values > div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.word-comparison-value {
+  max-height: 280px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 4px;
+  background: #f5f7fb;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-document-change] {
+  --word-change-color: #e6eefd;
+  cursor: pointer;
+}
+
+[data-document-change-kind="insert"] { --word-change-color: #dff0e8; }
+[data-document-change-kind="delete"] { --word-change-color: #f9e1e1; }
+
+span[data-document-change] {
+  background: var(--word-change-color);
+}
+
+span[data-document-change-kind="delete"] {
+  background: none;
+  box-shadow: inset 2px 0 #ba6262;
+}
+
+span[data-document-change-kind="delete"].is-document-change-active {
+  background: var(--word-change-color);
+}
+
+:not(span)[data-document-change] {
+  outline: 2px solid var(--word-change-color);
+  outline-offset: -2px;
+}
+
+[data-document-change].is-document-change-active {
+  --word-change-color: #9fbff2;
+}
+
+@media print {
+  .word-comparison-layer { display: none; }
+  span[data-document-change].is-document-change-active,
+  span[data-document-change] {
+    background: none;
+    box-shadow: none;
+  }
+  :not(span)[data-document-change] {
+    outline: none;
+  }
+}

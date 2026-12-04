@@ -27,6 +27,7 @@ const syncFontSize = (size: number | null, available: boolean) => {
         :show-rulers="state.showRulers"
         :show-table-gridlines="state.showTableGridlines"
         :show-cell-alignment="state.showCellAlignment"
+        :show-document-comparison="state.showDocumentComparison"
         :ribbon-panel-pinned="ribbonPanelPinned"
         @section-change="state.section = $event"
         @block-style-change="state.blockStyle = $event"
@@ -41,6 +42,7 @@ const syncFontSize = (size: number | null, available: boolean) => {
         @table-split-disabled-reason-change="state.tableSplitDisabledReason = $event"
         @table-cell-alignment-change="state.tableCellAlignment = $event"
         @table-cell-line-change="state.tableCellLine = $event"
+        @close-document-comparison="state.showDocumentComparison = false"
       />
     </div>
   </ElConfigProvider>

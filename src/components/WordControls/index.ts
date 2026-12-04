@@ -9,11 +9,12 @@ import MergeTableButton from './MergeTableButton.vue'
 import SplitTableButton from './SplitTableButton.vue'
 import TableBordersButton from './TableBordersButton.vue'
 import TableColumnSettingsButton from './TableColumnSettingsButton.vue'
+import DocumentComparisonButton from './DocumentComparisonButton.vue'
 
 export {
   BlockStyleControl, FontSizeControl, RulerToggleButton, PageMarginsButton, PageOrientationButton,
   SectionMenuButton, InsertTableButton, MergeTableButton, SplitTableButton, TableBordersButton,
-  TableColumnSettingsButton,
+  TableColumnSettingsButton, DocumentComparisonButton,
 }
 export * from './inlineFormatButtons'
 export * from './paragraphAlignmentButtons'

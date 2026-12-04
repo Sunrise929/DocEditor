@@ -16,6 +16,7 @@ export const provideWordControls = (editor: ShallowRef<WordEditorApi | null>) =>
     showRulers: true,
     showTableGridlines: true,
     showCellAlignment: false,
+    showDocumentComparison: false,
     blockStyle: 'paragraph' as DocumentBlockStyle | null,
     paragraphAlignment: { available: true, alignment: defaultParagraphAlignment } as ParagraphAlignmentState,
     fontSize: null as number | null,
