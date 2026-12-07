@@ -18,6 +18,7 @@ import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import WordComments from './WordComments.vue'
 import WordComparison from './WordComparison.vue'
+import WordDocumentOutline from './WordDocumentOutline.vue'
 import WordRulers from '../WordRulers/WordRulers.vue'
 import WordEditorContextMenu from './WordEditorContextMenu.vue'
 import WordTableInsertControls from './WordTableInsertControls.vue'
@@ -27,7 +28,7 @@ import {
   BlockFontSize, InlineTextStyle, parseFontSize, readSelectionFontSize, setFontSizeAtCursor, setFontSizeInCells,
 } from './blockFontSize'
 import { isEmptyCell, ProtectRuledCells, readCellLine, type CellLine, type CellLineState } from './cellLines'
-import { ComparisonHighlights, paginationReflowKey } from './comparisonHighlights'
+import { ComparisonHighlights } from './comparisonHighlights'
 import { DocumentComment, retainCommentDraftOnMove, setContentWithComments } from './documentComments'
 import {
   createBlankDocument, currentSection, DocumentSection, documentLayout, documentPageElements, emptyPage, forEachDocumentPage,
@@ -47,6 +48,7 @@ import { inlineFormatCommands, type InlineFormat, type InlineFormatState } from 
 import { readLocalDocument } from './localDocument'
 import { finishNumberEditing } from './numberMarkerView'
 import { ParagraphEndMarkers } from './paragraphEndMarkers'
+import { paginationReflowKey } from './paginationReflow'
 import {
   BlockAlignment, readParagraphAlignment, setParagraphAlignment as alignParagraphs,
   type ParagraphAlignment, type ParagraphAlignmentState,
@@ -118,6 +120,8 @@ const currentPageDimensions = ref(pageDimensions('portrait'))
 const currentPageOffset = ref(0)
 const documentWidth = ref(currentPageDimensions.value.width)
 const commentLaneVisible = ref(false)
+const paginationPending = ref(false)
+const isPaginationPending = () => paginationPending.value
 let layoutDoc: ProseMirrorNode | undefined
 let pageOrientations: PageOrientation[] = []
 const paragraphIndent = ref<ParagraphIndent | null>(null)
@@ -545,8 +549,12 @@ const Pagination = Extension.create({
               if (index >= 0) dirtyPages.add(index)
             })
 
-            if (animationFrame === null && !destroyed) {
-              animationFrame = window.requestAnimationFrame(run)
+            if (animationFrame === null && !destroyed && dirtyPages.size > 0) {
+              paginationPending.value = true
+              animationFrame = window.requestAnimationFrame(() => {
+                run()
+                if (animationFrame === null) paginationPending.value = false
+              })
             }
           }
 
@@ -898,6 +906,7 @@ const Pagination = Extension.create({
             },
             destroy() {
               destroyed = true
+              paginationPending.value = false
               if (animationFrame !== null) {
                 window.cancelAnimationFrame(animationFrame)
               }
@@ -1578,64 +1587,66 @@ defineExpose({
 </script>
 
 <template>
-  <div
-    class="word-editor-canvas"
-    :class="{
-      'is-ribbon-panel-pinned': ribbonPanelPinned,
-      'is-table-gridlines-hidden': !showTableGridlines,
-      'is-cell-alignment-visible': showCellAlignment,
-      'has-comment-lane': commentLaneVisible,
-      'has-comparison-lane': showDocumentComparison,
-      'has-highlighted-heading-numbers': highlightHeadingNumbers,
-      'has-hidden-paragraph-marks': !showParagraphMarks,
-    }"
-    :style="{
-      '--document-width': `${documentWidth}mm`,
-      '--current-page-width': `${rulerPage.dimensions.width}mm`,
-      '--current-page-height': `${rulerPage.dimensions.height}mm`,
-    }"
-  >
-    <WordRulers
-      v-if="showRulers"
-      :current-page-number="rulerPage.number"
-      :page-width="rulerPage.dimensions.width"
-      :page-height="rulerPage.dimensions.height"
-      :page-offset="rulerPage.offset"
-      :margins="rulerPage.margins"
-      :paragraph-indent="columnResizeRuler && !columnResizeRuler.context.cell ? null : paragraphIndent"
-      :paragraph-number-gap="paragraphNumberGap"
-      :table-ruler="columnResizeRuler?.context ?? tableRuler"
-      :column-resize-preview="rulerColumnPreview"
-      @column-resize="updateTableColumns"
-      @table-indent-change="updateTableIndent"
-      @margin-change="updateCurrentPageMargin"
-      @indent-change="updateBlockIndent"
-    />
-
-    <main class="document-workspace">
-      <EditorContent v-if="editor" :editor="editor" class="paginated-editor" />
-      <WordComments v-if="editor" :editor="editor" @lane-change="commentLaneVisible = $event" />
-      <WordComparison
-        v-if="editor && showDocumentComparison"
-        :editor="editor"
-        :comment-lane-visible="commentLaneVisible"
-        @close="emit('closeDocumentComparison')"
+  <div class="word-editor-layout" :class="{ 'is-ribbon-panel-pinned': ribbonPanelPinned }">
+    <WordDocumentOutline v-if="editor" :editor="editor" :is-pagination-pending="isPaginationPending" />
+    <div
+      class="word-editor-canvas"
+      :class="{
+        'is-table-gridlines-hidden': !showTableGridlines,
+        'is-cell-alignment-visible': showCellAlignment,
+        'has-comment-lane': commentLaneVisible,
+        'has-comparison-lane': showDocumentComparison,
+        'has-highlighted-heading-numbers': highlightHeadingNumbers,
+        'has-hidden-paragraph-marks': !showParagraphMarks,
+      }"
+      :style="{
+        '--document-width': `${documentWidth}mm`,
+        '--current-page-width': `${rulerPage.dimensions.width}mm`,
+        '--current-page-height': `${rulerPage.dimensions.height}mm`,
+      }"
+    >
+      <WordRulers
+        v-if="showRulers"
+        :current-page-number="rulerPage.number"
+        :page-width="rulerPage.dimensions.width"
+        :page-height="rulerPage.dimensions.height"
+        :page-offset="rulerPage.offset"
+        :margins="rulerPage.margins"
+        :paragraph-indent="columnResizeRuler && !columnResizeRuler.context.cell ? null : paragraphIndent"
+        :paragraph-number-gap="paragraphNumberGap"
+        :table-ruler="columnResizeRuler?.context ?? tableRuler"
+        :column-resize-preview="rulerColumnPreview"
+        @column-resize="updateTableColumns"
+        @table-indent-change="updateTableIndent"
+        @margin-change="updateCurrentPageMargin"
+        @indent-change="updateBlockIndent"
       />
-    </main>
-    <div class="word-section-status" :title="sectionLabel(sectionStatus.number, sectionStatus.name)">
-      <span>{{ sectionLabel(sectionStatus.number, sectionStatus.name) }}</span>
-      <span>共 {{ sectionStatus.total }} 节</span>
+
+      <main class="document-workspace">
+        <EditorContent v-if="editor" :editor="editor" class="paginated-editor" />
+        <WordComments v-if="editor" :editor="editor" @lane-change="commentLaneVisible = $event" />
+        <WordComparison
+          v-if="editor && showDocumentComparison"
+          :editor="editor"
+          :comment-lane-visible="commentLaneVisible"
+          @close="emit('closeDocumentComparison')"
+        />
+      </main>
+      <div class="word-section-status" :title="sectionLabel(sectionStatus.number, sectionStatus.name)">
+        <span>{{ sectionLabel(sectionStatus.number, sectionStatus.name) }}</span>
+        <span>共 {{ sectionStatus.total }} 节</span>
+      </div>
+      <SectionRenameDialog ref="sectionRenameDialog" @apply="renameSection" />
+      <WordEditorContextMenu v-if="editor" :editor="editor" />
+      <WordTableInsertControls v-if="editor" :editor="editor" />
+      <WordTableResizeControls
+        v-if="editor"
+        :editor="editor"
+        @column-resize-start="startColumnResizeRuler"
+        @column-resize-preview="updateColumnResizeRuler"
+        @column-resize-end="stopColumnResizeRuler"
+      />
     </div>
-    <SectionRenameDialog ref="sectionRenameDialog" @apply="renameSection" />
-    <WordEditorContextMenu v-if="editor" :editor="editor" />
-    <WordTableInsertControls v-if="editor" :editor="editor" />
-    <WordTableResizeControls
-      v-if="editor"
-      :editor="editor"
-      @column-resize-start="startColumnResizeRuler"
-      @column-resize-preview="updateColumnResizeRuler"
-      @column-resize-end="stopColumnResizeRuler"
-    />
   </div>
 </template>
 

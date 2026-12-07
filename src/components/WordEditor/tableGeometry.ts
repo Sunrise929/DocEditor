@@ -8,7 +8,7 @@ export const visibleTableBounds = (table: HTMLTableElement, box = table.getBound
   const canvas = table.closest('.word-editor-canvas')
   const ribbonBottom = canvas ? parseFloat(getComputedStyle(canvas).getPropertyValue('--word-ribbon-bottom')) || 0 : 0
   const ruler = canvas?.querySelector<HTMLElement>('.word-horizontal-ruler-shell')
-  const floatingRibbon = canvas?.parentElement?.querySelector('.word-ribbon-panel.is-floating')
+  const floatingRibbon = canvas?.closest('.word-editor-shell')?.querySelector('.word-ribbon-panel.is-floating')
   const viewportTop = Math.max(ribbonBottom + (ruler?.offsetHeight ?? 0), floatingRibbon?.getBoundingClientRect().bottom ?? 0)
   const frameRight = frame.right - (wrapper.offsetWidth - wrapper.clientWidth)
   const frameBottom = frame.bottom - (wrapper.offsetHeight - wrapper.clientHeight)

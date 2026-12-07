@@ -1,0 +1,140 @@
+.word-document-outline {
+  position: sticky;
+  z-index: 16;
+  inset-block-start: var(--word-ribbon-bottom);
+  inset-inline-start: 0;
+  display: flex;
+  height: calc(100dvh - var(--word-ribbon-bottom));
+  flex: none;
+  flex-direction: column;
+  border-inline-end: 1px solid #cbd2dd;
+  background: #f7f9fc;
+  color: #253247;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.word-document-outline.is-collapsed {
+  border-inline-end: 0;
+}
+
+.word-outline-toolbar {
+  padding: 10px 12px 9px;
+}
+
+.word-outline-toolbar svg {
+  width: 16px;
+  height: 16px;
+}
+
+:is(.word-outline-toolbar, .word-outline-toggle) svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.word-outline-toggle {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 100%;
+  display: grid;
+  width: 28px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid #cbd2dd;
+  border-inline-start: 0;
+  border-start-end-radius: 5px;
+  border-end-end-radius: 5px;
+  background: #f7f9fc;
+  color: #4c5b72;
+  cursor: pointer;
+}
+
+.word-outline-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.is-collapsed .word-outline-toggle svg {
+  transform: scaleX(-1);
+}
+
+.word-outline-toggle:hover,
+.word-outline-item:hover,
+.word-outline-item:focus-visible {
+  background: #e6edf9;
+  color: #185abd;
+}
+
+.word-outline-list {
+  min-height: 0;
+  flex: 1;
+  padding: 0 6px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.word-outline-item {
+  display: flex;
+  width: 100%;
+  min-height: 30px;
+  align-items: baseline;
+  gap: 5px;
+  border-radius: 4px;
+  padding: 5px 7px 5px calc(7px + var(--word-outline-level) * 9px);
+  text-align: start;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.word-outline-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.word-outline-leader {
+  min-width: 10px;
+  flex: 1;
+  border-block-end: 1px dotted #8c9bb0;
+}
+
+.word-outline-page {
+  flex: none;
+  color: #536484;
+  font-variant-numeric: tabular-nums;
+}
+
+.word-outline-empty {
+  padding: 5px 8px;
+  color: #596984;
+  font-size: 12px;
+}
+
+.word-outline-resize {
+  position: absolute;
+  inset: 48px -4px 0 auto;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.word-outline-resize:is(:focus-visible, :hover),
+.is-resizing .word-outline-resize {
+  border-inline-start: 2px solid #82a5d9;
+}
+
+.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+@media print {
+  .word-document-outline {
+    display: none;
+  }
+}

@@ -59,8 +59,12 @@ const handleTabClick = (tab: string, event: MouseEvent, nameToEdit?: string) => 
       void renameTab(tab, nameToEdit)
       return
     }
-    activeTab.value = activeTab.value === tab ? null : tab
-    panelPinned.value = false
+    if (activeTab.value === tab) {
+      activeTab.value = null
+      panelPinned.value = false
+    } else {
+      activeTab.value = tab
+    }
   }, 220)
 }
 

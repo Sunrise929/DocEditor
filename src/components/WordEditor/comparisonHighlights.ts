@@ -2,14 +2,13 @@ import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { ChangeAnchor, ChangeKind, DocumentChange } from './documentComparison'
+import { paginationReflowKey, type PageContentMove } from './paginationReflow'
 
 type Range = ChangeAnchor & { ids: number[]; kind: ChangeKind }
 type ComparisonHighlights = { base: DecorationSet; displayed: DecorationSet; active: number | null }
 type Update = { changes: DocumentChange[] } | { active: number | null }
-type PageContentMove = { from: number; to: number; destination: number }
 
 export const comparisonHighlightsKey = new PluginKey<ComparisonHighlights>('comparisonHighlights')
-export const paginationReflowKey = new PluginKey<PageContentMove | true>('paginationReflow')
 
 const highlight = ({ from, to, inline, ids, kind }: Range) => {
   const attrs = { 'data-document-change': ids.join(' '), 'data-document-change-kind': kind }

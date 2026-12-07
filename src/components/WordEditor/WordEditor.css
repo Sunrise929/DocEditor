@@ -1,5 +1,15 @@
-.word-editor-canvas {
+.word-editor-layout {
   --word-ribbon-bottom: 80px;
+
+  display: flex;
+  align-items: flex-start;
+}
+
+.word-editor-layout.is-ribbon-panel-pinned {
+  --word-ribbon-bottom: 180px;
+}
+
+.word-editor-canvas {
   --horizontal-ruler-height: 30px;
   --document-padding-block: 32px;
   --document-page-gap: 24px;
@@ -11,6 +21,7 @@
   --word-side-lanes: calc(var(--word-comment-lane) + var(--word-comparison-lane));
 
   position: relative;
+  flex: 1;
   min-width: calc(var(--document-width) + 64px + var(--word-side-lanes));
   min-height: calc(100vh - var(--word-ribbon-bottom));
   background: #e5e7eb;
@@ -22,10 +33,6 @@
 
 .word-editor-canvas.has-comparison-lane {
   --word-comparison-lane: calc(var(--word-comparison-card-width) + 12px);
-}
-
-.word-editor-canvas.is-ribbon-panel-pinned {
-  --word-ribbon-bottom: 180px;
 }
 
 .word-editor-canvas.is-table-gridlines-hidden {
@@ -274,6 +281,10 @@ table[data-document-table] {
   @page doceditor-landscape {
     size: A4 landscape;
     margin: 0;
+  }
+
+  .word-editor-layout {
+    display: block;
   }
 
   .word-editor-canvas {
