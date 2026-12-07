@@ -37,7 +37,7 @@ import {
 } from './documentSections'
 import { DocumentHeading, isHeadingLevel, type DocumentBlockStyle } from './documentHeading'
 import {
-  DocumentNumbering, HeadingNumber, NumberedParagraph, readBlockNumbering, readNumberingGap,
+  DocumentNumbering, HeadingNumber, NumberedParagraph,
 } from './documentNumbering'
 import {
   DocumentTable, DocumentTableCell, DocumentTableRow, PreventNestedTables,
@@ -50,9 +50,14 @@ import { finishNumberEditing } from './numberMarkerView'
 import { ParagraphEndMarkers } from './paragraphEndMarkers'
 import { paginationReflowKey } from './paginationReflow'
 import {
-  BlockAlignment, readParagraphAlignment, setParagraphAlignment as alignParagraphs,
+  BlockAlignment, effectiveParagraphAlignment, forEachParagraphBlock, readParagraphAlignment,
+  setParagraphAlignment as alignParagraphs,
   type ParagraphAlignment, type ParagraphAlignmentState,
 } from './paragraphAlignment'
+import {
+  ParagraphLineSpacing, paragraphContinuationLeft, paragraphDialogLeft, readLineSpacing, readParagraphIndent,
+  type ParagraphProperties,
+} from './paragraphProperties'
 import {
   cellAtPosition, cellTextBox, readTableRuler, resizeTableColumns, resizeTableColumnsFromPixels,
   type ColumnResizeTarget, type TableRulerContext,
@@ -69,7 +74,7 @@ import {
 } from './tableStructure'
 import {
   DEFAULT_PAGE_MARGINS, fitPageMargins, marginValue, pageContentWidthCm, pageDimensions,
-  readPageMargins, readPageOrientation, samePageMargins, validPageMargins, type PageMargins, type PageOrientation,
+  readPageMargin, readPageMargins, readPageOrientation, samePageMargins, validPageMargins, type PageMargins, type PageOrientation,
 } from './pageGeometry'
 import { adjustCellIndent, adjustIndent, indentDefaults, type IndentHandle, type ParagraphIndent } from '../WordRulers/paragraphIndent'
 
@@ -125,7 +130,6 @@ const isPaginationPending = () => paginationPending.value
 let layoutDoc: ProseMirrorNode | undefined
 let pageOrientations: PageOrientation[] = []
 const paragraphIndent = ref<ParagraphIndent | null>(null)
-const paragraphNumberGap = ref<number>()
 const tableStructureHistory = new PluginKey<Transaction | null>('tableStructureHistory')
 const tableRuler = shallowRef<TableRulerContext | null>(null)
 type RulerPage = {
@@ -180,17 +184,9 @@ const BlockIndentation = Extension.create({
   },
 })
 
-const readIndent = (node: ProseMirrorNode): ParagraphIndent => ({
-  indentLeft: marginValue(node.attrs.indentLeft, 0),
-  indentRight: marginValue(node.attrs.indentRight, 0),
-  firstLineOffset: marginValue(node.attrs.firstLineOffset, 0),
-})
-
 const syncBlockIndent = (instance: Editor) => {
   const { $head } = instance.state.selection
-  const next = isIndentableBlock($head.parent) ? readIndent($head.parent) : null
-  paragraphNumberGap.value = next && readBlockNumbering($head.parent)
-    ? readNumberingGap(instance.view, $head.before()) : undefined
+  const next = isIndentableBlock($head.parent) ? readParagraphIndent($head.parent) : null
   const previous = paragraphIndent.value
   if (next ? !previous || indentKeys.some(key => next[key] !== previous[key]) : previous) {
     paragraphIndent.value = next
@@ -389,56 +385,23 @@ const Page = TiptapNode.create({
   isolating: true,
 
   addAttributes() {
+    const marginFields = [
+      ['marginTopCm', 'data-margin-top-cm'],
+      ['marginRightCm', 'data-margin-right-cm'],
+      ['marginBottomCm', 'data-margin-bottom-cm'],
+      ['marginLeftCm', 'data-margin-left-cm'],
+    ] as const
     return {
       orientation: {
         default: 'portrait',
         parseHTML: (element) => readPageOrientation(element.getAttribute('data-orientation')),
         renderHTML: (attributes) => ({ 'data-orientation': readPageOrientation(attributes.orientation) }),
       },
-      marginTop: {
-        default: DEFAULT_PAGE_MARGINS.marginTop,
-        parseHTML: (element) =>
-          marginValue(
-            element.getAttribute('data-margin-top'),
-            DEFAULT_PAGE_MARGINS.marginTop,
-          ),
-        renderHTML: (attributes) => ({
-          'data-margin-top': attributes.marginTop,
-        }),
-      },
-      marginRight: {
-        default: DEFAULT_PAGE_MARGINS.marginRight,
-        parseHTML: (element) =>
-          marginValue(
-            element.getAttribute('data-margin-right'),
-            DEFAULT_PAGE_MARGINS.marginRight,
-          ),
-        renderHTML: (attributes) => ({
-          'data-margin-right': attributes.marginRight,
-        }),
-      },
-      marginBottom: {
-        default: DEFAULT_PAGE_MARGINS.marginBottom,
-        parseHTML: (element) =>
-          marginValue(
-            element.getAttribute('data-margin-bottom'),
-            DEFAULT_PAGE_MARGINS.marginBottom,
-          ),
-        renderHTML: (attributes) => ({
-          'data-margin-bottom': attributes.marginBottom,
-        }),
-      },
-      marginLeft: {
-        default: DEFAULT_PAGE_MARGINS.marginLeft,
-        parseHTML: (element) =>
-          marginValue(
-            element.getAttribute('data-margin-left'),
-            DEFAULT_PAGE_MARGINS.marginLeft,
-          ),
-        renderHTML: (attributes) => ({
-          'data-margin-left': attributes.marginLeft,
-        }),
-      },
+      ...Object.fromEntries(marginFields.map(([key, attribute]) => [key, {
+        default: DEFAULT_PAGE_MARGINS[key],
+        parseHTML: (element: HTMLElement) => readPageMargin(key, element.getAttribute(attribute)),
+        renderHTML: (attrs: Record<string, unknown>) => ({ [attribute]: readPageMargin(key, attrs[key]) }),
+      }])),
     }
   },
 
@@ -496,10 +459,10 @@ const Page = TiptapNode.create({
         style: [
           `--page-width: ${width}mm`,
           `--page-height: ${height}mm`,
-          `--page-margin-top: ${margins.marginTop}mm`,
-          `--page-margin-right: ${margins.marginRight}mm`,
-          `--page-margin-bottom: ${margins.marginBottom}mm`,
-          `--page-margin-left: ${margins.marginLeft}mm`,
+          `--page-margin-top: ${margins.marginTopCm}cm`,
+          `--page-margin-right: ${margins.marginRightCm}cm`,
+          `--page-margin-bottom: ${margins.marginBottomCm}cm`,
+          `--page-margin-left: ${margins.marginLeftCm}cm`,
         ].join('; '),
       }),
       ['div', { 'data-page-content': '' }, 0],
@@ -975,6 +938,7 @@ const editor = useEditor({
     HeadingNumber,
     BlockIndentation,
     BlockAlignment,
+    ParagraphLineSpacing,
     DocumentNumbering,
     BlockFontSize,
     InlineTextStyle,
@@ -1092,9 +1056,10 @@ const setBlockStyle = (style: DocumentBlockStyle) => {
 
   if (target !== block.type || (style !== 'paragraph' && block.attrs.level !== style)) {
     const formatting = {
-      ...readIndent(block),
+      ...readParagraphIndent(block),
       fontSize: parseFontSize(block.attrs.fontSize),
       textAlign: block.attrs.textAlign,
+      lineSpacing: readLineSpacing(block.attrs.lineSpacing),
     }
     const attrs = style === 'paragraph' ? formatting : { ...formatting, level: style }
     view.dispatch(state.tr.setNodeMarkup($head.before(), target, attrs).scrollIntoView())
@@ -1109,6 +1074,68 @@ const setParagraphAlignment = (alignment: ParagraphAlignment) => {
   const tr = alignParagraphs(state, alignment)
   if (tr.docChanged) view.dispatch(closeHistory(tr))
   view.focus()
+}
+
+const selectedParagraphBlocks = (selection: Selection) => {
+  const blocks: { node: ProseMirrorNode; pos: number }[] = []
+  forEachParagraphBlock(selection, (node, pos) => blocks.push({ node, pos }))
+  return blocks
+}
+
+const prepareParagraphProperties = () => {
+  const instance = editor.value
+  if (!instance) return
+  const { doc, selection } = instance.state
+  const blocks = selectedParagraphBlocks(selection)
+  const first = blocks[0]
+  if (!first) return
+
+  const { node, pos } = first
+  const cell = cellAtPosition(doc.resolve(pos + 1))
+  const marker = node.firstChild?.type.name === HeadingNumber.name ? node.firstChild : null
+  const indent = readParagraphIndent(node)
+  const properties: ParagraphProperties = {
+    leftIndentCm: paragraphDialogLeft(indent),
+    indentRight: indent.indentRight,
+    firstLineOffset: indent.firstLineOffset,
+    textAlign: effectiveParagraphAlignment(node, cell?.node),
+    lineSpacing: readLineSpacing(node.attrs.lineSpacing),
+  }
+  return {
+    properties,
+    number: marker?.textContent ?? '',
+    text: node.textBetween(marker?.nodeSize ?? 0, node.content.size, '', leaf =>
+      leaf.type.name === 'hardBreak' ? '\n' : ''),
+    apply(changes: Partial<ParagraphProperties>) {
+      if (instance.isDestroyed) return false
+      const { leftIndentCm, firstLineOffset, ...otherChanges } = changes
+      const entries = Object.entries(otherChanges)
+      const leftChanged = leftIndentCm !== undefined || firstLineOffset !== undefined
+      if (!entries.length && !leftChanged) return true
+
+      const { state, view } = instance
+      const current = selectedParagraphBlocks(state.selection)
+      if (current.length !== blocks.length || current.some((block, index) => block.node !== blocks[index]?.node)) {
+        return false
+      }
+
+      const { tr } = state
+      for (const { node, pos } of current) {
+        if (leftChanged) {
+          const before = readParagraphIndent(node)
+          const offset = firstLineOffset ?? before.firstLineOffset
+          const indentLeft = paragraphContinuationLeft(leftIndentCm ?? paragraphDialogLeft(before), offset)
+          if (indentLeft !== before.indentLeft) tr.setNodeAttribute(pos, 'indentLeft', indentLeft)
+          if (offset !== before.firstLineOffset) tr.setNodeAttribute(pos, 'firstLineOffset', offset)
+        }
+        for (const [key, value] of entries) {
+          if (node.attrs[key] !== value) tr.setNodeAttribute(pos, key, value)
+        }
+      }
+      if (tr.docChanged) view.dispatch(closeHistory(tr))
+      return true
+    },
+  }
 }
 
 const setBlockFontSize = (size: number, focusEditor: boolean) => {
@@ -1140,10 +1167,9 @@ const updateBlockIndent = (handle: IndentHandle, delta: number) => {
     if (!isIndentableBlock(node)) return
     const page = pageAtPosition(doc, pos + 1)
     if (!page) return false
-    const { marginLeft, marginRight } = pageMarginsFromNode(page.node)
+    const { marginLeftCm, marginRightCm } = pageMarginsFromNode(page.node)
     const { width } = pageDimensions(readPageOrientation(page.node.attrs.orientation))
-    const before = readIndent(node)
-    const numberGap = readBlockNumbering(node) ? readNumberingGap(view, pos) : undefined
+    const before = readParagraphIndent(node)
     const cell = cellAtPosition(doc.resolve(pos + 1))
     let after: ParagraphIndent
     if (cell) {
@@ -1158,9 +1184,9 @@ const updateBlockIndent = (handle: IndentHandle, delta: number) => {
         if (!cellWidth) return false
         cellWidths.set(cell.pos, cellWidth)
       }
-      after = adjustCellIndent(before, handle, delta, cellWidth, numberGap)
+      after = adjustCellIndent(before, handle, delta, cellWidth)
     } else {
-      after = adjustIndent(before, handle, delta, (width - marginLeft - marginRight) / 10, marginLeft / 10, marginRight / 10, numberGap)
+      after = adjustIndent(before, handle, delta, width / 10 - marginLeftCm - marginRightCm, marginLeftCm, marginRightCm)
     }
     if (indentKeys.some(key => before[key] !== after[key])) {
       tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...after })
@@ -1580,6 +1606,7 @@ const toggleInlineFormat = (format: InlineFormat) => {
 
 defineExpose({
   getJSON, replaceDocument, undo, redo, runSectionAction, setBlockStyle, setBlockFontSize, setParagraphAlignment, toggleInlineFormat,
+  prepareParagraphProperties,
   setCurrentPageOrientation, setCurrentPageMargins, insertTable,
   toggleTableNumbered, prepareTableBorders, prepareTableColumnSettings, alignTableCells, setTableCellLine,
   prepareTableSplit, mergeAdjacentTable, runTableClipboardAction, focusEditor, readSectionForRename, renameSection,
@@ -1613,7 +1640,6 @@ defineExpose({
         :page-offset="rulerPage.offset"
         :margins="rulerPage.margins"
         :paragraph-indent="columnResizeRuler && !columnResizeRuler.context.cell ? null : paragraphIndent"
-        :paragraph-number-gap="paragraphNumberGap"
         :table-ruler="columnResizeRuler?.context ?? tableRuler"
         :column-resize-preview="rulerColumnPreview"
         @column-resize="updateTableColumns"

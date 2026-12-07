@@ -6,7 +6,7 @@ import {
 } from '../WordEditor/pageGeometry'
 import { createParagraphReader, readStyles } from './readParagraph'
 import { readTable } from './readTable'
-import { attr, child, children, isWordElement, mmToTwips, numberAttr, parseXml, twipsToMm, type DocxWarnings } from './wordXml'
+import { attr, child, children, isWordElement, mmToTwips, numberAttr, parseXml, twipsToCm, type DocxWarnings } from './wordXml'
 
 const sectionBreakStyle = 'DocEditorSectionBreak'
 const maxArchiveSize = 64 * 1024 * 1024
@@ -73,15 +73,15 @@ const readLayout = (section: Element | undefined, warnings: DocxWarnings) => {
   const margins = child(section, 'pgMar')
   const readMargin = (side: string, fallback: number) => {
     const twips = numberAttr(margins, side)
-    return twips === undefined ? fallback : twipsToMm(Math.max(0, twips))
+    return twips === undefined ? fallback : twipsToCm(Math.max(0, twips))
   }
   if (child(section, 'headerReference') || child(section, 'footerReference')) warnings.add('页眉和页脚')
   if ((numberAttr(child(section, 'cols'), 'num') ?? 1) > 1) warnings.add('分栏')
   return { orientation, ...fitPageMargins({
-    marginTop: readMargin('top', DEFAULT_PAGE_MARGINS.marginTop),
-    marginRight: readMargin('right', DEFAULT_PAGE_MARGINS.marginRight),
-    marginBottom: readMargin('bottom', DEFAULT_PAGE_MARGINS.marginBottom),
-    marginLeft: readMargin('left', DEFAULT_PAGE_MARGINS.marginLeft) + readMargin('gutter', 0),
+    marginTopCm: readMargin('top', DEFAULT_PAGE_MARGINS.marginTopCm),
+    marginRightCm: readMargin('right', DEFAULT_PAGE_MARGINS.marginRightCm),
+    marginBottomCm: readMargin('bottom', DEFAULT_PAGE_MARGINS.marginBottomCm),
+    marginLeftCm: readMargin('left', DEFAULT_PAGE_MARGINS.marginLeftCm) + readMargin('gutter', 0),
   }, orientation) }
 }
 

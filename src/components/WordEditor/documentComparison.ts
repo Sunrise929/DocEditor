@@ -63,9 +63,9 @@ const nodeLabels: Record<string, string> = {
 }
 const attributeLabels: Record<string, string> = {
   name: '名称', level: '级别', orientation: '纸张方向',
-  marginTop: '上页边距', marginBottom: '下页边距', marginLeft: '左页边距', marginRight: '右页边距',
+  marginTopCm: '上页边距', marginBottomCm: '下页边距', marginLeftCm: '左页边距', marginRightCm: '右页边距',
   textAlign: '水平对齐', verticalAlign: '垂直对齐', fontSize: '字号', indentLeft: '左缩进',
-  indentRight: '右缩进', firstLineOffset: '首行缩进', colwidth: '列宽',
+  indentRight: '右缩进', firstLineOffset: '特殊缩进', lineSpacing: '行距', colwidth: '列宽', widthCm: '序号宽度',
   colspan: '横跨列数', rowspan: '纵跨行数', height: '高度',
   borders: '边框', isNumbered: '序号表', isHeader: '表头', cellLine: '单元格划线',
 }

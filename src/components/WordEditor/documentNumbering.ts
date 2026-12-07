@@ -2,21 +2,23 @@ import { Extension, InputRule, mergeAttributes, Node } from '@tiptap/core'
 import Paragraph from '@tiptap/extension-paragraph'
 import { closeHistory } from '@tiptap/pm/history'
 import type { Attrs, Node as ProseMirrorNode, NodeType, ResolvedPos } from '@tiptap/pm/model'
-import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
+import { Plugin, PluginKey, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { canSplit, Mapping } from '@tiptap/pm/transform'
-import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
-import { headingNumberType, isHeadingLevel } from './documentHeading'
+import type { EditorView } from '@tiptap/pm/view'
+import { hangingNumberAttributes, headingNumberType, isHeadingLevel } from './documentHeading'
 import { documentLayout, forEachDocumentPage, newSectionId, pageAtPosition } from './documentSections'
 import {
   formatNumberLabel, isNumberFormat, isNumberSuffix, isNumberWrapper, isPositiveInteger,
   numberPrefixPattern, parseNumberPrefix, type NumberStyle,
 } from './numberFormats'
 import { createNumberMarkerView } from './numberMarkerView'
+import { hangingIndentCm } from './paragraphProperties'
 
 type Numbering = NumberStyle & {
   listId: string
   level: number
   label: string
+  widthCm?: number
   prefix?: string
   startAt?: number
   restartAt?: number
@@ -24,9 +26,9 @@ type Numbering = NumberStyle & {
 }
 
 const numberedBlockTypes = ['paragraph', 'heading']
-const markerGapCm = 0.15
-const defaultIndentCm = 0.75
-const cmPerPixel = 2.54 / 96
+const defaultHeadingIndentCm = 1
+const defaultParagraphIndentCm = 0.75
+const initializeNumberWidthsKey = new PluginKey('initializeNumberWidths')
 
 const readNumbering = (value: unknown, label: string): Numbering | null => {
   if (!value || typeof value !== 'object' || !('listId' in value) || !('level' in value) ||
@@ -36,6 +38,9 @@ const readNumbering = (value: unknown, label: string): Numbering | null => {
       !('uppercase' in value) || typeof value.uppercase !== 'boolean') return null
   const { listId, level, format, suffix, wrapper, uppercase } = value
   const numbering: Numbering = { listId, level, format, suffix, wrapper, uppercase, label }
+  if ('widthCm' in value && typeof value.widthCm === 'number' && Number.isFinite(value.widthCm) && value.widthCm >= 0) {
+    numbering.widthCm = value.widthCm
+  }
   if ('prefix' in value && typeof value.prefix === 'string' && value.prefix) numbering.prefix = value.prefix
   if ('startAt' in value && isPositiveInteger(value.startAt)) numbering.startAt = value.startAt
   if ('restartAt' in value && isPositiveInteger(value.restartAt)) numbering.restartAt = value.restartAt
@@ -68,8 +73,7 @@ export const readBlockNumbering = (block: ProseMirrorNode) => {
 export const NumberedParagraph = Paragraph.extend({
   content: `${headingNumberType}? inline*`,
   renderHTML({ node, HTMLAttributes }) {
-    const markerStyle = blockNumber(node) ? { style: 'text-indent: 0' } : {}
-    return ['p', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, markerStyle), 0]
+    return ['p', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, hangingNumberAttributes(node)), 0]
   },
 })
 
@@ -93,6 +97,7 @@ export const HeadingNumber = Node.create({
       startAt: { default: null, rendered: false },
       restartAt: { default: null, rendered: false },
       continueAfter: { default: false, rendered: false },
+      widthCm: { default: 0, rendered: false },
     }
   },
 
@@ -133,14 +138,6 @@ export const HeadingNumber = Node.create({
 
 const numberingOffset = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : 0
-
-export const readNumberingGap = (view: EditorView, position: number): number | undefined => {
-  const block = view.nodeDOM(position)
-  if (!(block instanceof HTMLElement)) return undefined
-  const marker = block.querySelector<HTMLElement>(':scope > [data-number-marker]')
-  const width = marker?.getBoundingClientRect().width
-  return width ? width * cmPerPixel + markerGapCm : undefined
-}
 
 const readHeadingLevel = (block: ProseMirrorNode) => {
   if (block.type.name !== 'heading') return null
@@ -212,7 +209,9 @@ const linkedPrefix = (prefix: string | undefined, level: number | null, ancestor
   return prefix
 }
 
-const updateNumberLabels = (tr: Transaction, previousDoc: ProseMirrorNode, transactions: readonly Transaction[]) => {
+const updateNumberLabels = (
+  tr: Transaction, previousDoc: ProseMirrorNode, transactions: readonly Transaction[],
+) => {
   const headingCounters = new Map<number, Map<string | undefined, NumberSequence>>()
   const paragraphCounters = new Map<string, number>()
   const paragraphRestarts = new Map<string | undefined, NumberSequence>()
@@ -286,7 +285,7 @@ const updateNumberLabels = (tr: Transaction, previousDoc: ProseMirrorNode, trans
         })
       }
 
-      const attrs = { ...numberStyle(sequence), prefix: nextPrefix ?? null }
+      const attrs = { ...numberStyle(sequence), prefix: nextPrefix ?? null, widthCm: hangingIndentCm(block.attrs.firstLineOffset) }
       const position = markerPos + positionDelta
       if (marker.textContent !== label || marker.marks.length) {
         const updated = createNumberMarker(marker.type, { ...marker.attrs, ...attrs }, label)
@@ -301,24 +300,6 @@ const updateNumberLabels = (tr: Transaction, previousDoc: ProseMirrorNode, trans
   }
 }
 
-const decorateNumbers = (doc: ProseMirrorNode) => {
-  const decorations: Decoration[] = []
-  forEachDocumentPage(doc, (page, pos) => {
-    for (const { offset, block } of numberingEntries(page)) {
-      const marker = blockNumber(block)
-      if (!marker) continue
-      const markerPos = pos + offset + 2
-      decorations.push(Decoration.node(markerPos, markerPos + marker.nodeSize, {
-        style: numberMarkerStyle(block.attrs.firstLineOffset),
-      }))
-    }
-  })
-  return DecorationSet.create(doc, decorations)
-}
-
-const numberMarkerStyle = (firstLineOffset: unknown) =>
-  `--word-number-offset: ${numberingOffset(firstLineOffset)}cm; --word-number-gap: ${markerGapCm}cm`
-
 const createNumberMarker = (type: NodeType, attrs: Attrs, label: string) =>
   type.create(attrs, label ? type.schema.text(label) : undefined)
 
@@ -327,9 +308,12 @@ const endOfNumber = (doc: ProseMirrorNode, pos: number) => {
   return marker?.type.name === headingNumberType ? pos + marker.nodeSize : undefined
 }
 
-const setNumbering = (tr: Transaction, pos: number, block: ProseMirrorNode, numbering: Numbering) => {
+const setNumbering = (tr: Transaction, pos: number, numbering: Numbering) => {
+  const block = tr.doc.nodeAt(pos)
+  if (!block) return tr
   const type = tr.doc.type.schema.nodes[headingNumberType]!
-  const marker = createNumberMarker(type, numbering, numbering.label)
+  const attrs = { ...numbering, widthCm: hangingIndentCm(block.attrs.firstLineOffset) }
+  const marker = createNumberMarker(type, attrs, numbering.label)
   const previous = blockNumber(block)
   const start = pos + 1
   tr.replaceWith(start, start + (previous?.nodeSize ?? 0), marker)
@@ -357,7 +341,7 @@ const clearFollowingRestarts = (tr: Transaction, position: number, scope: number
 
       const nextNumbering = { ...entry.numbering }
       delete nextNumbering.restartAt
-      setNumbering(tr, nextPosition, entry.block, nextNumbering)
+      setNumbering(tr, nextPosition, nextNumbering)
     }
   }
 }
@@ -412,7 +396,7 @@ const commitNumberEdit = (view: EditorView, pos: number, label: string, focusBod
   const updated = parseEnteredNumber(match, doc, $pos.before(), scope)
   if (!updated) return false
 
-  const tr = setNumbering(closeHistory(state.tr), $pos.before(), block, { ...current, ...updated })
+  const tr = setNumbering(closeHistory(state.tr), $pos.before(), { ...current, ...updated })
   clearFollowingRestarts(tr, $pos.before(), scope, updated.prefix)
   const end = endOfNumber(tr.doc, pos)
   if (focusBody && end !== undefined) tr.setSelection(TextSelection.create(tr.doc, end))
@@ -424,6 +408,22 @@ const commitNumberEdit = (view: EditorView, pos: number, label: string, focusBod
 export const DocumentNumbering = Extension.create({
   name: 'documentNumbering',
   priority: 150,
+
+  onCreate({ editor }) {
+    const { tr } = editor.state
+    forEachDocumentPage(tr.doc, (page, pos) => {
+      for (const { offset, block } of numberingEntries(page)) {
+        const marker = blockNumber(block)
+        const widthCm = hangingIndentCm(block.attrs.firstLineOffset)
+        if (marker && marker.attrs.widthCm !== widthCm) {
+          tr.setNodeAttribute(pos + offset + 2, 'widthCm', widthCm)
+        }
+      }
+    })
+    if (tr.docChanged) {
+      editor.view.dispatch(tr.setMeta('addToHistory', false).setMeta(initializeNumberWidthsKey, true))
+    }
+  },
 
   addInputRules() {
     return [new InputRule({
@@ -442,22 +442,23 @@ export const DocumentNumbering = Extension.create({
         const tr = state.tr.delete(range.from, range.to)
         const current = readBlockNumbering(block)
         if (current) {
-          setNumbering(tr, pos, block, { ...current, ...updated })
+          setNumbering(tr, pos, { ...current, ...updated })
           clearFollowingRestarts(tr, pos, scope, updated.prefix)
           return
         }
 
         const left = numberingOffset(block.attrs.indentLeft)
-        const marker = left + numberingOffset(block.attrs.firstLineOffset)
-        const body = Math.max(left, marker + defaultIndentCm)
+        const previousOffset = numberingOffset(block.attrs.firstLineOffset)
+        const defaultIndentCm = scope === null ? defaultParagraphIndentCm : defaultHeadingIndentCm
+        const firstLineOffset = Math.min(previousOffset, -defaultIndentCm)
         const numbering: Numbering = { ...updated, listId: newSectionId(), level: 1 }
         if (updated.restartAt !== 1) numbering.startAt = updated.restartAt
         tr.setNodeMarkup(pos, undefined, {
           ...block.attrs,
-          indentLeft: body,
-          firstLineOffset: marker - body,
+          indentLeft: left + (previousOffset - firstLineOffset),
+          firstLineOffset,
         })
-        setNumbering(tr, pos, block, numbering)
+        setNumbering(tr, pos, numbering)
         clearFollowingRestarts(tr, pos, scope, updated.prefix)
       },
     })]
@@ -480,11 +481,11 @@ export const DocumentNumbering = Extension.create({
         ? paragraph : block.type
       const tr = state.tr
       if (prefixSize) tr.delete($from.start(), $from.start() + prefixSize)
-      view.dispatch(tr.setNodeMarkup($from.before(), type, {
-        ...block.attrs,
-        indentLeft: numberingOffset(block.attrs.indentLeft) + numberingOffset(block.attrs.firstLineOffset),
-        firstLineOffset: 0,
-      }).scrollIntoView())
+      const offset = numberingOffset(block.attrs.firstLineOffset)
+      const attrs = offset < 0
+        ? { ...block.attrs, indentLeft: numberingOffset(block.attrs.indentLeft) + offset, firstLineOffset: 0 }
+        : block.attrs
+      view.dispatch(tr.setNodeMarkup($from.before(), type, attrs).scrollIntoView())
       return true
     }
 
@@ -510,9 +511,8 @@ export const DocumentNumbering = Extension.create({
         if (!canSplit(tr.doc, pos, 1)) return false
         tr.split(pos)
         const nextPosition = pos + 1
-        const nextBlock = tr.doc.nodeAt(nextPosition)
-        if (!nextBlock) return false
-        setNumbering(tr, nextPosition, nextBlock, nextNumbering)
+        if (!tr.doc.nodeAt(nextPosition)) return false
+        setNumbering(tr, nextPosition, nextNumbering)
         clearFollowingRestarts(tr, nextPosition, readHeadingLevel(block), prefix)
 
         const marks = state.storedMarks ?? $from.marks()
@@ -525,19 +525,17 @@ export const DocumentNumbering = Extension.create({
   },
 
   addProseMirrorPlugins() {
-    return [new Plugin<DecorationSet>({
+    return [new Plugin({
       appendTransaction(transactions, oldState, { doc, selection, tr }) {
         if (selection instanceof TextSelection && selection.empty &&
             transactions.some(transaction => transaction.getMeta('pointer'))) {
           const position = afterNumber(selection.$head)
           if (position !== null) tr.setSelection(TextSelection.create(doc, position))
         }
-        if (transactions.some(transaction => transaction.docChanged)) updateNumberLabels(tr, oldState.doc, transactions)
+        if (transactions.some(transaction => transaction.docChanged && !transaction.getMeta(initializeNumberWidthsKey))) {
+          updateNumberLabels(tr, oldState.doc, transactions)
+        }
         return tr.docChanged || tr.selectionSet ? tr : null
-      },
-      state: {
-        init: (_, { doc }) => decorateNumbers(doc),
-        apply: (tr, value) => tr.before.content === tr.doc.content ? value : decorateNumbers(tr.doc),
       },
       props: {
         handleClick(view, pos, event) {
@@ -552,7 +550,6 @@ export const DocumentNumbering = Extension.create({
           view.focus()
           return true
         },
-        decorations(state) { return this.getState(state) },
       },
     })]
   },

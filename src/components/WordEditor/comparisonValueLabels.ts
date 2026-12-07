@@ -32,8 +32,9 @@ const numberText = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 4, us
 const withUnit = (value: number, unit: string) => `${numberText.format(value)} ${unit}`
 const numberValue = (value: number, key: string) => {
   if (key === 'fontSize') return withUnit(value, '磅')
-  if (['marginTop', 'marginRight', 'marginBottom', 'marginLeft'].includes(key)) return withUnit(value / 10, '厘米')
-  if (['indentLeft', 'indentRight', 'firstLineOffset'].includes(key)) return withUnit(value, '厘米')
+  if (['marginTopCm', 'marginRightCm', 'marginBottomCm', 'marginLeftCm'].includes(key)) return withUnit(value, '厘米')
+  if (['indentLeft', 'indentRight', 'widthCm'].includes(key)) return withUnit(value, '厘米')
+  if (key === 'firstLineOffset') return value === 0 ? '无' : `${value < 0 ? '悬挂' : '首行'} ${withUnit(Math.abs(value), '厘米')}`
   if (key === 'height') return withUnit(value, '像素')
   return numberText.format(value)
 }
@@ -42,6 +43,7 @@ export const comparisonValueLabel = (detail: ChangeDetail, value: unknown): stri
   if (value instanceof Node) return value.textBetween(0, value.content.size, '\n') || '空白'
   const key = detail.attribute
   if (key === 'textAlign') return horizontalAlignmentLabel(value) || '默认对齐'
+  if (key === 'lineSpacing') return typeof value === 'number' ? `多倍行距 ${withUnit(value, '倍')}` : '单倍行距'
   if (key === 'cellLine') {
     const line = readCellLine(value)
     return line ? cellLineLabels[line] : '无划线'

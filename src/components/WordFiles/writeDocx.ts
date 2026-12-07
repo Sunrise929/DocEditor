@@ -155,8 +155,8 @@ const sectionProperties = ({ orientation, margins }: ReturnType<typeof pageLayou
   return word('sectPr', {}, word('type', { val: 'nextPage' })
     + word('pgSz', { w: mmToTwips(width), h: mmToTwips(height), orient: orientation })
     + word('pgMar', {
-      top: mmToTwips(margins.marginTop), right: mmToTwips(margins.marginRight),
-      bottom: mmToTwips(margins.marginBottom), left: mmToTwips(margins.marginLeft),
+      top: cmToTwips(margins.marginTopCm), right: cmToTwips(margins.marginRightCm),
+      bottom: cmToTwips(margins.marginBottomCm), left: cmToTwips(margins.marginLeftCm),
       header: 0, footer: 0, gutter: 0,
     }))
 }

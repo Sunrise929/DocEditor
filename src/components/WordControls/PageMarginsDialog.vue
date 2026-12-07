@@ -6,7 +6,7 @@ import 'element-plus/es/components/dialog/style/css'
 import 'element-plus/es/components/input-number/style/css'
 import { reactive, ref, useId } from 'vue'
 import {
-  MIN_CONTENT_HEIGHT_MM, MIN_CONTENT_WIDTH_MM, validPageMargins, type PageMargins, type PageOrientation,
+  MIN_CONTENT_HEIGHT_CM, MIN_CONTENT_WIDTH_CM, validPageMargins, type PageMargins, type PageOrientation,
 } from '../WordEditor/pageGeometry'
 
 const props = defineProps<{ margins: PageMargins; orientation: PageOrientation }>()
@@ -16,20 +16,20 @@ const formId = useId()
 const form = ref<HTMLFormElement | null>(null)
 const visible = ref(false)
 const fields = [
-  { key: 'marginTop', label: '上边距' },
-  { key: 'marginBottom', label: '下边距' },
-  { key: 'marginLeft', label: '左边距' },
-  { key: 'marginRight', label: '右边距' },
+  { key: 'marginTopCm', label: '上边距' },
+  { key: 'marginBottomCm', label: '下边距' },
+  { key: 'marginLeftCm', label: '左边距' },
+  { key: 'marginRightCm', label: '右边距' },
 ] as const
 const draft = reactive<Record<keyof PageMargins, number | null | undefined>>({
-  marginTop: null, marginBottom: null, marginLeft: null, marginRight: null,
+  marginTopCm: null, marginBottomCm: null, marginLeftCm: null, marginRightCm: null,
 })
 let initialMargins = props.margins
 let pendingMargins: PageMargins | undefined
 const error = ref('')
-const displayCm = (mm: number) => Number((mm / 10).toFixed(3))
+const displayCm = (cm: number) => Number(cm.toFixed(3))
 const focusFirstMargin = () =>
-  form.value?.querySelector<HTMLInputElement>('input[name="marginTop"]')?.focus({ preventScroll: true })
+  form.value?.querySelector<HTMLInputElement>('input[name="marginTopCm"]')?.focus({ preventScroll: true })
 
 const show = () => {
   pendingMargins = undefined
@@ -48,11 +48,11 @@ const apply = () => {
       return
     }
     if (value !== displayCm(initialMargins[key])) {
-      margins[key] = value * 10
+      margins[key] = value
     }
   }
   if (!validPageMargins(margins, props.orientation)) {
-    error.value = `正文区域至少需要 ${MIN_CONTENT_WIDTH_MM / 10} 厘米宽、${MIN_CONTENT_HEIGHT_MM / 10} 厘米高。请减小页边距。`
+    error.value = `正文区域至少需要 ${MIN_CONTENT_WIDTH_CM} 厘米宽、${MIN_CONTENT_HEIGHT_CM} 厘米高。请减小页边距。`
     return
   }
   pendingMargins = margins

@@ -1,4 +1,6 @@
 import { mergeAttributes, Node, textblockTypeInputRule } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { hangingIndentCm } from './paragraphProperties'
 
 export type DocumentBlockStyle = 'paragraph' | number
 
@@ -16,6 +18,13 @@ export const isHeadingLevel = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
 
 export const headingNumberType = 'headingNumber'
+
+export const hangingNumberAttributes = (block: ProseMirrorNode) => {
+  const widthCm = hangingIndentCm(block.attrs.firstLineOffset)
+  return block.firstChild?.type.name === headingNumberType && widthCm > 0
+    ? { 'data-hanging-number': '', style: `text-indent: 0; --word-number-width: ${widthCm}cm` }
+    : {}
+}
 
 const nativeHeadingLevels = [1, 2, 3, 4, 5, 6]
 
@@ -44,10 +53,7 @@ export const DocumentHeading = Node.create({
 
   renderHTML({ node, HTMLAttributes }) {
     const level = isHeadingLevel(node.attrs.level) ? node.attrs.level : 1
-    const attrs = mergeAttributes(HTMLAttributes, {
-      'data-heading-level': level,
-      ...(node.firstChild?.type.name === headingNumberType ? { style: 'text-indent: 0' } : {}),
-    })
+    const attrs = mergeAttributes(HTMLAttributes, { 'data-heading-level': level }, hangingNumberAttributes(node))
     if (level <= 6) return [`h${level}`, attrs, 0]
     return ['div', { ...attrs, role: 'heading', 'aria-level': level }, 0]
   },

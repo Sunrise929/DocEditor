@@ -11,7 +11,7 @@ import {
   CellLowerLineButton, CellUpperLineButton, CellDashedLineButton, CellDashSolidLineButton,
   CellDiagonalLineButton, CellDoubleLineButton, RemoveCellLineButton, ToggleGridlinesButton,
   RulerToggleButton, PageMarginsButton, PageOrientationButton, SectionMenuButton, DocumentComparisonButton,
-  HeadingNumberHighlightButton, ParagraphMarksToggleButton,
+  HeadingNumberHighlightButton, ParagraphMarksToggleButton, ParagraphPropertiesButton,
 } from './index'
 
 type RibbonAbilityConfig = {
@@ -36,6 +36,7 @@ export const ribbonAbilities = [
   { id: 'align-center', label: '居中对齐', component: ParagraphAlignCenterButton },
   { id: 'align-right', label: '右对齐', component: ParagraphAlignRightButton },
   { id: 'align-justify', label: '两端对齐', component: ParagraphAlignJustifyButton },
+  { id: 'paragraph-properties', label: '段落属性', component: ParagraphPropertiesButton },
   { id: 'insert-table', label: '插入表格', component: InsertTableButton },
   { id: 'numbered-table', label: '序号表', component: NumberedTableButton },
   { id: 'table-columns', label: '列宽与缩进', component: TableColumnSettingsButton },

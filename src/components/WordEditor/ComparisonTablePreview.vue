@@ -48,7 +48,8 @@ watchEffect(() => {
 .word-comparison-table-preview :deep([data-number-marker]) {
   position: static;
   display: inline-block;
+  inline-size: auto;
   margin-inline-end: 0.4em;
-  transform: none;
+  padding-inline-end: 0;
 }
 </style>

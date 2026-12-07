@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowReactive, shallowRef } from 'vue'
-import { MIN_CONTENT_HEIGHT_MM, MIN_CONTENT_WIDTH_MM, type PageMargins } from '../WordEditor/pageGeometry'
+import { MIN_CONTENT_HEIGHT_CM, MIN_CONTENT_WIDTH_CM, type PageMargins } from '../WordEditor/pageGeometry'
 import { MIN_SUBJECT_WIDTH, pixelsToCentimeters, subjectWidthForLayout, tableSubjectIndex } from '../WordEditor/tableColumnLayout'
 import { resizeAdjacentColumns, type TableRulerContext } from '../WordEditor/tableRuler'
 import { adjustCellIndent, adjustIndent, type IndentHandle, type ParagraphIndent } from './paragraphIndent'
@@ -16,7 +16,6 @@ const props = defineProps<{
   pageOffset: number
   margins: PageMargins
   paragraphIndent: ParagraphIndent | null
-  paragraphNumberGap?: number
   tableRuler: TableRulerContext | null
   columnResizePreview: { index: number; offset: number } | null
 }>()
@@ -47,10 +46,18 @@ const indentHandles = [
   { key: 'left', label: '左缩进' },
   { key: 'right', label: '右缩进' },
 ] as const
+// Table edges and ruler positions use millimeter coordinates.
+const marginsMm = computed(() => ({
+  left: props.margins.marginLeftCm * 10,
+  right: props.margins.marginRightCm * 10,
+  top: props.margins.marginTopCm * 10,
+  bottom: props.margins.marginBottomCm * 10,
+}))
+
 const indentBounds = computed(() => {
   const cell = tableGeometry.value?.cell
   return cell ? { start: tableIndentPreview(cell.start), end: tableIndentPreview(cell.end) }
-    : { start: props.margins.marginLeft, end: props.pageWidth - props.margins.marginRight }
+    : { start: marginsMm.value.left, end: props.pageWidth - marginsMm.value.right }
 })
 const indentWidth = computed(() => (indentBounds.value.end - indentBounds.value.start) / 10)
 const indentDrag = ref<{ handle: IndentHandle; pointerId: number; startX: number; delta: number; precise: boolean; handleBottomOffset: number } | null>(null)
@@ -81,13 +88,11 @@ const stopPrecision = () => {
 const shownIndent = computed(() => {
   const indent = props.paragraphIndent
   const drag = indentDrag.value
-  if (!indent) return null
-  const gap = props.paragraphNumberGap
-  if (!drag) return gap === undefined ? indent : { ...indent, firstLineOffset: Math.min(indent.firstLineOffset, -gap) }
-  if (props.tableRuler?.cell) return adjustCellIndent(indent, drag.handle, drag.delta, indentWidth.value, gap)
+  if (!indent || !drag) return indent
+  if (props.tableRuler?.cell) return adjustCellIndent(indent, drag.handle, drag.delta, indentWidth.value)
   return adjustIndent(
     indent, drag.handle, drag.delta, indentWidth.value,
-    props.margins.marginLeft / 10, props.margins.marginRight / 10, gap,
+    props.margins.marginLeftCm, props.margins.marginRightCm,
   )
 })
 
@@ -162,8 +167,8 @@ const tableDrag = shallowRef<TableDrag | null>(null)
 const tableGeometry = computed(() => tableDrag.value?.context ?? props.tableRuler)
 
 const tableIndentLimit = computed(() => {
-  const contentWidth = props.pageWidth - props.margins.marginLeft - props.margins.marginRight
-  return Math.max(0, Math.floor((contentWidth - MIN_CONTENT_WIDTH_MM) * 10 + 1e-9) / 100)
+  const contentWidth = props.pageWidth - marginsMm.value.left - marginsMm.value.right
+  return Math.max(0, Math.floor((contentWidth / 10 - MIN_CONTENT_WIDTH_CM) * 100 + 1e-9) / 100)
 })
 
 const adjustedTableIndent = (context: TableRulerContext, deltaCm: number, precise: boolean) => {
@@ -181,7 +186,7 @@ const tableIndentShift = computed(() => {
   const { edges, indentLeft, table } = drag.context
   const widths = drag.context.widths.map(pixelsToCentimeters)
   const subject = tableSubjectIndex(table.attrs.isNumbered === true, widths.length) ?? 0
-  const pageWidth = (props.pageWidth - props.margins.marginLeft - props.margins.marginRight) / 10
+  const pageWidth = (props.pageWidth - marginsMm.value.left - marginsMm.value.right) / 10
   const next = Math.max(MIN_SUBJECT_WIDTH, subjectWidthForLayout({ widths, indentLeft: drag.indentLeft }, pageWidth, subject))
   return {
     start: edges[subject]!,
@@ -317,21 +322,21 @@ const percentage = (value: number, total: number) =>
 
 const isHorizontalBoundaryTick = (tick: number) => {
   const contentWidth =
-    props.pageWidth - props.margins.marginLeft - props.margins.marginRight
+    props.pageWidth - marginsMm.value.left - marginsMm.value.right
 
   return Math.abs(tick) < 0.001 || Math.abs(tick - contentWidth) < 0.001
 }
 
 const isVerticalBoundaryTick = (tick: number) => {
   const contentHeight =
-    props.pageHeight - props.margins.marginTop - props.margins.marginBottom
+    props.pageHeight - marginsMm.value.top - marginsMm.value.bottom
 
   return Math.abs(tick) < 0.001 || Math.abs(tick - contentHeight) < 0.001
 }
 
 const verticalContentPercentage = (tick: number) => {
   const contentHeight =
-    props.pageHeight - props.margins.marginTop - props.margins.marginBottom
+    props.pageHeight - marginsMm.value.top - marginsMm.value.bottom
 
   return percentage(tick, contentHeight)
 }
@@ -345,9 +350,9 @@ const verticalPrecision = computed(() => Boolean(marginGuide.value?.precise && !
 
 const precisionSegments = (horizontal: boolean) => {
   const total = horizontal ? props.pageWidth : props.pageHeight
-  const { marginLeft, marginRight, marginTop, marginBottom } = props.margins
-  const start = horizontal ? marginLeft : marginTop
-  const end = total - (horizontal ? marginRight : marginBottom)
+  const { left, right, top, bottom } = marginsMm.value
+  const start = horizontal ? left : top
+  const end = total - (horizontal ? right : bottom)
   const marks = horizontal && tableDrag.value
     ? [
         ...(tableDrag.value.index === 0 ? [start] : []),
@@ -378,8 +383,8 @@ const marginGuidePosition = computed(() => {
   const guide = marginGuide.value
   if (!guide) return '0%'
   const total = guide.horizontal ? props.pageWidth : props.pageHeight
-  const margin = props.margins[guide.key]
-  const farEdge = guide.key === 'marginRight' || guide.key === 'marginBottom'
+  const margin = props.margins[guide.key] * 10
+  const farEdge = guide.key === 'marginRightCm' || guide.key === 'marginBottomCm'
   return percentage(farEdge ? total - margin : margin, total)
 })
 
@@ -395,13 +400,13 @@ const startMarginDrag = (key: MarginKey, event: PointerEvent) => {
   event.preventDefault()
   stopMarginDrag()
 
-  const horizontal = key === 'marginLeft' || key === 'marginRight'
+  const horizontal = key === 'marginLeftCm' || key === 'marginRightCm'
   const ruler = horizontal ? horizontalRuler.value : verticalRuler.value
   if (!ruler) return
 
   const rulerRect = ruler.getBoundingClientRect()
-  const leftMarginGrabOffset = key === 'marginLeft' && tableIndentHandle.value !== null
-    ? event.clientX - rulerRect.left - rulerRect.width * props.margins.marginLeft / props.pageWidth
+  const leftMarginGrabOffset = key === 'marginLeftCm' && tableIndentHandle.value !== null
+    ? event.clientX - rulerRect.left - rulerRect.width * marginsMm.value.left / props.pageWidth
     : 0
 
   const move = (pointerEvent: PointerEvent, precise = pointerEvent.altKey) => {
@@ -425,22 +430,22 @@ const startMarginDrag = (key: MarginKey, event: PointerEvent) => {
       0,
       Math.min(pageSize, (pointerPosition / rulerSize) * pageSize),
     )
-    const fromFarEdge = key === 'marginRight' || key === 'marginBottom'
-    const rawMargin = fromFarEdge ? pageSize - coordinate : coordinate
+    const fromFarEdge = key === 'marginRightCm' || key === 'marginBottomCm'
+    const rawMarginCm = (fromFarEdge ? pageSize - coordinate : coordinate) / 10
     const oppositeMargin =
-      key === 'marginLeft'
-        ? props.margins.marginRight
-        : key === 'marginRight'
-          ? props.margins.marginLeft
-          : key === 'marginTop'
-            ? props.margins.marginBottom
-            : props.margins.marginTop
+      key === 'marginLeftCm'
+        ? props.margins.marginRightCm
+        : key === 'marginRightCm'
+          ? props.margins.marginLeftCm
+          : key === 'marginTopCm'
+            ? props.margins.marginBottomCm
+            : props.margins.marginTopCm
     const minimumContentSize = horizontal
-      ? MIN_CONTENT_WIDTH_MM
-      : MIN_CONTENT_HEIGHT_MM
-    const maximumMargin = pageSize - oppositeMargin - minimumContentSize
-    const step = 2.5
-    const desired = precise ? rawMargin : Math.round(rawMargin / step) * step
+      ? MIN_CONTENT_WIDTH_CM
+      : MIN_CONTENT_HEIGHT_CM
+    const maximumMargin = pageSize / 10 - oppositeMargin - minimumContentSize
+    const step = 0.25
+    const desired = precise ? rawMarginCm : Math.round(rawMarginCm / step) * step
     const margin = Math.max(0, Math.min(maximumMargin, desired))
     if (margin !== props.margins[key]) emit('marginChange', key, margin)
   }
@@ -491,11 +496,11 @@ onBeforeUnmount(() => {
     >
       <span
         class="word-ruler-margin-shade is-start"
-        :style="{ width: percentage(margins.marginLeft, pageWidth) }"
+        :style="{ width: percentage(marginsMm.left, pageWidth) }"
       />
       <span
         class="word-ruler-margin-shade is-end"
-        :style="{ width: percentage(margins.marginRight, pageWidth) }"
+        :style="{ width: percentage(marginsMm.right, pageWidth) }"
       />
 
       <span class="word-horizontal-ruler-page-ticks">
@@ -508,7 +513,7 @@ onBeforeUnmount(() => {
             'is-boundary': isHorizontalBoundaryTick(tick),
           }"
           :style="{
-            left: `calc(${percentage(margins.marginLeft, pageWidth)} + ${tick}mm)`,
+            left: `calc(${percentage(marginsMm.left, pageWidth)} + ${tick}mm)`,
           }"
         />
       </span>
@@ -516,8 +521,8 @@ onBeforeUnmount(() => {
       <span
         class="word-horizontal-ruler-scale"
         :style="{
-          left: percentage(margins.marginLeft, pageWidth),
-          right: percentage(margins.marginRight, pageWidth),
+          left: percentage(marginsMm.left, pageWidth),
+          right: percentage(marginsMm.right, pageWidth),
         }"
       >
         <span
@@ -542,20 +547,20 @@ onBeforeUnmount(() => {
         type="button"
         class="word-ruler-boundary is-horizontal is-start"
         :class="{ 'has-table-indent': tableIndentHandle !== null }"
-        :style="{ left: percentage(margins.marginLeft, pageWidth) }"
+        :style="{ left: percentage(marginsMm.left, pageWidth) }"
         :aria-label="`调整第 ${currentPageNumber} 页左边距`"
         title="拖动调整左边距"
-        @pointerdown="startMarginDrag('marginLeft', $event)"
+        @pointerdown="startMarginDrag('marginLeftCm', $event)"
       />
       <button
         type="button"
         class="word-ruler-boundary is-horizontal is-end"
         :style="{
-          left: percentage(pageWidth - margins.marginRight, pageWidth),
+          left: percentage(pageWidth - marginsMm.right, pageWidth),
         }"
         :aria-label="`调整第 ${currentPageNumber} 页右边距`"
         title="拖动调整右边距"
-        @pointerdown="startMarginDrag('marginRight', $event)"
+        @pointerdown="startMarginDrag('marginRightCm', $event)"
       />
       <span
         v-if="marginGuide?.horizontal"
@@ -634,11 +639,11 @@ onBeforeUnmount(() => {
       :class="{ 'is-precision': verticalPrecision }">
       <span
         class="word-ruler-margin-shade is-start"
-        :style="{ height: percentage(margins.marginTop, pageHeight) }"
+        :style="{ height: percentage(marginsMm.top, pageHeight) }"
       />
       <span
         class="word-ruler-margin-shade is-end"
-        :style="{ height: percentage(margins.marginBottom, pageHeight) }"
+        :style="{ height: percentage(marginsMm.bottom, pageHeight) }"
       />
 
       <span class="word-vertical-ruler-page-ticks">
@@ -651,7 +656,7 @@ onBeforeUnmount(() => {
             'is-boundary': isVerticalBoundaryTick(tick),
           }"
           :style="{
-            top: `calc(${percentage(margins.marginTop, pageHeight)} + ${percentage(tick, pageHeight)})`,
+            top: `calc(${percentage(marginsMm.top, pageHeight)} + ${percentage(tick, pageHeight)})`,
           }"
         />
       </span>
@@ -659,8 +664,8 @@ onBeforeUnmount(() => {
       <span
         class="word-vertical-ruler-scale"
         :style="{
-          top: percentage(margins.marginTop, pageHeight),
-          bottom: percentage(margins.marginBottom, pageHeight),
+          top: percentage(marginsMm.top, pageHeight),
+          bottom: percentage(marginsMm.bottom, pageHeight),
         }"
       >
         <span
@@ -684,20 +689,20 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="word-ruler-boundary is-vertical is-start"
-        :style="{ top: percentage(margins.marginTop, pageHeight) }"
+        :style="{ top: percentage(marginsMm.top, pageHeight) }"
         :aria-label="`调整第 ${currentPageNumber} 页上边距`"
         title="拖动调整上边距"
-        @pointerdown="startMarginDrag('marginTop', $event)"
+        @pointerdown="startMarginDrag('marginTopCm', $event)"
       />
       <button
         type="button"
         class="word-ruler-boundary is-vertical is-end"
         :style="{
-          top: percentage(pageHeight - margins.marginBottom, pageHeight),
+          top: percentage(pageHeight - marginsMm.bottom, pageHeight),
         }"
         :aria-label="`调整第 ${currentPageNumber} 页下边距`"
         title="拖动调整下边距"
-        @pointerdown="startMarginDrag('marginBottom', $event)"
+        @pointerdown="startMarginDrag('marginBottomCm', $event)"
       />
       <span
         v-if="marginGuide && !marginGuide.horizontal"

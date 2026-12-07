@@ -15,15 +15,17 @@ const { labelPlacement, buttonHeight } = defineProps(buttonControlProps)
 
 const { editor, state } = useWordControls()
 const symmetricMargins = (vertical: number, horizontal: number): PageMargins => ({
-  marginTop: vertical, marginRight: horizontal, marginBottom: vertical, marginLeft: horizontal,
+  marginTopCm: vertical, marginRightCm: horizontal, marginBottomCm: vertical, marginLeftCm: horizontal,
 })
 const marginPresets = [
-  { label: '普通', margins: symmetricMargins(25.4, 25.4) },
-  { label: '宽', margins: symmetricMargins(25.4, 50.8) },
-  { label: '窄', margins: symmetricMargins(12.7, 12.7) },
-  { label: '适中', margins: symmetricMargins(25.4, 19.1) },
+  { label: '普通', margins: symmetricMargins(2.54, 2.54) },
+  { label: '宽', margins: symmetricMargins(2.54, 5.08) },
+  { label: '窄', margins: symmetricMargins(1.27, 1.27) },
+  { label: '适中', margins: symmetricMargins(2.54, 1.91) },
 ]
-const { width: previewWidth, height: previewHeight } = pageDimensions('portrait')
+const { width, height } = pageDimensions('portrait')
+const previewWidthCm = width / 10
+const previewHeightCm = height / 10
 const selectedMarginPreset = computed(() =>
   marginPresets.find(({ margins }) => samePageMargins(margins, state.pageMargins)),
 )
@@ -73,15 +75,15 @@ const selectPageMargins = (command: unknown) => {
           <span
             class="word-margin-preview"
             :style="{
-              '--margin-preview-y': (preset.margins.marginTop / previewHeight * 100) + '%',
-              '--margin-preview-x': (preset.margins.marginLeft / previewWidth * 100) + '%',
+              '--margin-preview-y': (preset.margins.marginTopCm / previewHeightCm * 100) + '%',
+              '--margin-preview-x': (preset.margins.marginLeftCm / previewWidthCm * 100) + '%',
             }"
             aria-hidden="true"
           />
           <span>
             <span class="word-margin-preset-label">{{ preset.label }}</span>
             <span class="word-margin-preset-values">
-              上下 {{ (preset.margins.marginTop / 10).toFixed(2) }} · 左右 {{ (preset.margins.marginLeft / 10).toFixed(2) }} cm
+              上下 {{ preset.margins.marginTopCm.toFixed(2) }} · 左右 {{ preset.margins.marginLeftCm.toFixed(2) }} cm
             </span>
           </span>
         </ElDropdownItem>

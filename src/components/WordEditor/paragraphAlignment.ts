@@ -35,7 +35,7 @@ export const BlockAlignment = Extension.create({
   },
 })
 
-const forEachAlignedBlock = (selection: Selection, visit: (block: ProseMirrorNode, pos: number) => void) => {
+export const forEachParagraphBlock = (selection: Selection, visit: (block: ProseMirrorNode, pos: number) => void) => {
   const visitNode = (node: ProseMirrorNode, pos: number) => {
     if (blockTypes.includes(node.type.name)) visit(node, pos)
     return !node.isTextblock
@@ -51,13 +51,14 @@ const forEachAlignedBlock = (selection: Selection, visit: (block: ProseMirrorNod
   }
 }
 
+export const effectiveParagraphAlignment = (node: ProseMirrorNode, cell?: ProseMirrorNode): ParagraphAlignment =>
+  readAlignment(node.attrs.textAlign) ?? readAlignment(cell?.attrs.textAlign) ?? defaultParagraphAlignment
+
 export const readParagraphAlignment = ({ doc, selection }: EditorState): ParagraphAlignmentState => {
   const result: ParagraphAlignmentState = { available: false, alignment: null }
-  forEachAlignedBlock(selection, (node, pos) => {
+  forEachParagraphBlock(selection, (node, pos) => {
     const cell = cellAtPosition(doc.resolve(pos + 1))
-    const alignment = readAlignment(node.attrs.textAlign)
-      ?? readAlignment(cell?.node.attrs.textAlign)
-      ?? defaultParagraphAlignment
+    const alignment = effectiveParagraphAlignment(node, cell?.node)
     if (!result.available) result.alignment = alignment
     else if (result.alignment !== alignment) result.alignment = null
     result.available = true
@@ -66,7 +67,7 @@ export const readParagraphAlignment = ({ doc, selection }: EditorState): Paragra
 }
 
 export const setParagraphAlignment = ({ selection, tr }: EditorState, alignment: ParagraphAlignment) => {
-  forEachAlignedBlock(selection, (node, pos) => {
+  forEachParagraphBlock(selection, (node, pos) => {
     if (node.attrs.textAlign !== alignment) tr.setNodeAttribute(pos, 'textAlign', alignment)
   })
   return tr
