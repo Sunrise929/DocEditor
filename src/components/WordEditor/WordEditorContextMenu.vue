@@ -10,6 +10,7 @@ import 'element-plus/es/components/button/style/css'
 import 'element-plus/es/components/input-number/style/css'
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
 import { canStartComment, readCommentView, startCommentDraft } from './documentComments'
+import { setBlocksHidden, visibleBlocksInSelection, type HiddenBlockTarget } from './hiddenBlocks'
 import { tableCellCommands, type TableCellAction } from './documentTable'
 import { cellAtPosition, distributeSelectedColumns } from './tableRuler'
 import { readTableHeaderRows, toggleTableHeaderRows } from './tableHeaderRows'
@@ -20,7 +21,7 @@ import { paginationHistoryKey } from './paginationReflow'
 const props = defineProps<{ editor: Editor }>()
 
 const commands = { table: deleteTable, row: deleteRow, column: deleteColumn, distribute: distributeSelectedColumns, ...tableCellCommands }
-type Action = keyof typeof commands | 'header' | 'comment' | 'bindPagination' | 'unbindPagination'
+type Action = keyof typeof commands | 'header' | 'comment' | 'bindPagination' | 'unbindPagination' | 'hide'
 type TableMenuSelection = {
   kind: 'table'
   doc: ProseMirrorNode
@@ -33,7 +34,10 @@ type TableMenuSelection = {
   rowSwap: ReturnType<typeof readRowSwapOptions>
 }
 type TextMenuSelection = { kind: 'text'; doc: ProseMirrorNode; selection: TextSelection; canComment: boolean }
-type MenuSelection = (TableMenuSelection | TextMenuSelection) & { pagination?: PaginationGroupSelection | null }
+type MenuSelection = (TableMenuSelection | TextMenuSelection) & {
+  pagination?: PaginationGroupSelection | null
+  hideTargets: HiddenBlockTarget[]
+}
 
 const labels: Record<Action, string> = {
   table: '删除表格',
@@ -46,6 +50,7 @@ const labels: Record<Action, string> = {
   comment: '新建批注',
   bindPagination: '组合',
   unbindPagination: '取消组合',
+  hide: '隐藏',
 }
 
 const active = shallowRef<MenuSelection | null>(null)
@@ -67,6 +72,7 @@ const actions = computed<Action[]>(() => {
   }
   if (target.pagination?.canBind) items.push('bindPagination')
   if (target.pagination?.canUnbind) items.push('unbindPagination')
+  if (target.hideTargets.length) items.push('hide')
   return items
 })
 
@@ -130,15 +136,16 @@ const readContextTarget = (event: MouseEvent): MenuSelection | null => {
     if (selection.empty) return null
     const canComment = canStartComment(state) && !readCommentView(state).draft
     const pagination = readPaginationGroupSelection(state.doc, selection.from, selection.to)
-    if (!canComment && !pagination?.canBind && !pagination?.canUnbind) return null
+    const hideTargets = visibleBlocksInSelection(state.doc, selection.from, selection.to)
+    if (!canComment && !pagination?.canBind && !pagination?.canUnbind && !hideTargets.length) return null
 
     const block = event.target.closest('p, [data-heading-level]')
     const selectedText = block && view.dom.contains(block) && textSelectionContainsPoint(view, block, selection, event)
     const targetElement = event.target
-    const selectedTable = targetElement.closest('[data-document-table]') && pagination?.blocks.some(({ page, index, pos }) =>
-      page.node.child(index).type.name === 'table' && view.nodeDOM(pos)?.contains(targetElement))
+    const selectedTable = targetElement.closest('[data-document-table]') && hideTargets.some(({ node, pos }) =>
+      node.type.name === 'table' && view.nodeDOM(pos)?.contains(targetElement))
     if (!selectedText && !selectedTable) return null
-    return { kind: 'text', doc: state.doc, selection, canComment, pagination }
+    return { kind: 'text', doc: state.doc, selection, canComment, pagination, hideTargets }
   }
 
   if (!(selection instanceof CellSelection)) return null
@@ -166,7 +173,8 @@ const readContextTarget = (event: MouseEvent): MenuSelection | null => {
   const pagination = target.allRows && target.allColumns
     ? readPaginationGroupSelection(state.doc, tablePos, tablePos + rect.table.nodeSize)
     : null
-  return { ...target, pagination }
+  const hideTargets = target.allRows && target.allColumns ? [{ node: rect.table, pos: tablePos }] : []
+  return { ...target, pagination, hideTargets }
 }
 
 const onContextMenu = async (event: MouseEvent) => {
@@ -200,6 +208,10 @@ const execute = (action: Action) => {
   const target = active.value
   dismiss()
   if (!target || !matchesSelection(target)) return
+  if (action === 'hide') {
+    setBlocksHidden(props.editor, target.hideTargets, true)
+    return
+  }
   if (action === 'bindPagination' || action === 'unbindPagination') {
     if (!target.pagination) return
     const { state, view } = props.editor
@@ -331,6 +343,20 @@ onBeforeUnmount(() => {
           :class="{ 'is-separated': action === 'unbindPagination' }"
           aria-hidden="true"
         />
+        <svg
+          v-else-if="action === 'hide'"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 3l18 18M10 10a3 3 0 0 0 4 4m-5-8a10 10 0 0 1 3-.5c6 0 10 6.5 10 6.5a19 19 0 0 1-3.4 3.8M6.5 6.5A19 19 0 0 0 2 12s4 6.5 10 6.5c1.8 0 3.4-.6 4.8-1.4" />
+        </svg>
         <span v-else class="word-table-delete-icon" :class="'is-' + action" aria-hidden="true">
           <span v-for="cell in 9" :key="cell" />
         </span>

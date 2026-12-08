@@ -20,6 +20,7 @@ import WordComments from './WordComments.vue'
 import WordComparison from './WordComparison.vue'
 import WordDocumentOutline from './WordDocumentOutline.vue'
 import WordPaginationGroupMarkers from './WordPaginationGroupMarkers.vue'
+import WordHiddenBlockMarkers from './WordHiddenBlockMarkers.vue'
 import WordRulers from '../WordRulers/WordRulers.vue'
 import WordEditorContextMenu from './WordEditorContextMenu.vue'
 import WordTableInsertControls from './WordTableInsertControls.vue'
@@ -46,6 +47,7 @@ import {
   type TableCellAlignment, type TableCellAlignmentState,
 } from './documentTable'
 import { inlineFormatCommands, type InlineFormat, type InlineFormatState } from './inlineFormatting'
+import { HiddenBlocks, hiddenRunsOnPage, isHiddenBlock, moveCaretOutOfHiddenBlock } from './hiddenBlocks'
 import { readLocalDocument } from './localDocument'
 import { finishNumberEditing } from './numberMarkerView'
 import { ParagraphEndMarkers } from './paragraphEndMarkers'
@@ -558,8 +560,15 @@ const Pagination = Extension.create({
           }
 
           const blockHeight = (element: Element) => {
+            if (element.hasAttribute('data-hidden-block')) return 0
             const style = window.getComputedStyle(element)
             return element.getBoundingClientRect().height + pixels(style.marginTop) + pixels(style.marginBottom)
+          }
+
+          const lastVisibleBlock = (content: HTMLElement) => {
+            let element = content.lastElementChild as HTMLElement | null
+            while (element?.hasAttribute('data-hidden-block')) element = element.previousElementSibling as HTMLElement | null
+            return element
           }
 
           function* candidateHeights(
@@ -625,14 +634,13 @@ const Pagination = Extension.create({
             spans: readonly PaginationBlockSpan[], destination: PageEntry, destinationContent: HTMLElement,
             elements: ArrayLike<HTMLElement>, limit = fullContentHeight(destinationContent),
           ) => {
-            if (limit <= 0) return false
             let usedHeight = 0
             for (const { page, from, to } of spans) {
               const source = pageContent(elements, page)
               if (!source) return false
               for (const height of candidateHeights(destinationContent, source, destination.node, page.node, from, to)) {
                 usedHeight += height
-                if (usedHeight > limit) return false
+                if (height > 0 && usedHeight > limit) return false
               }
             }
             return true
@@ -724,19 +732,22 @@ const Pagination = Extension.create({
             if (!current || current.node.childCount <= 1) return false
 
             const { bottom: contentBottom } = contentBounds(contentElement)
-            const overflow = Array.from(contentElement.children).findIndex(element =>
-              outerBlockBottom(element as HTMLElement) > contentBottom + 1)
+            const blocks = Array.from(contentElement.children) as HTMLElement[]
+            const visible = (element: HTMLElement) => !element.hasAttribute('data-hidden-block')
+            const first = blocks.findIndex(visible)
+            const overflow = blocks.findIndex(element => visible(element) && outerBlockBottom(element) > contentBottom + 1)
             if (overflow < 0) return false
 
             // Leave the first block on a page when it is itself taller than the page.
-            let movingFrom = Math.max(1, overflow)
+            let movingFrom = overflow === first ? blocks.findIndex((element, index) => index > first && visible(element)) : overflow
+            if (movingFrom < 0) return false
             if (samePaginationGroup(current.node.maybeChild(movingFrom - 1), current.node.maybeChild(movingFrom))) {
               const group = paginationGroupSpans(entries, current, movingFrom)
-              const first = group[0]
+              const start = group[0]
               const next = nextInSection(entries, pageIndex) ?? current
               const nextContent = pageContent(elements, next)
-              if (first?.page === current && first.from > 0 && nextContent && groupFits(group, next, nextContent, elements)) {
-                movingFrom = first.from
+              if (start?.page === current && start.from > first && nextContent && groupFits(group, next, nextContent, elements)) {
+                movingFrom = start.from
               }
             }
             return movePageTailForward(pageIndex, entries, movingFrom)
@@ -759,27 +770,29 @@ const Pagination = Extension.create({
 
             const { top: contentTop, bottom: contentBottom } =
               contentBounds(currentContent)
-            const lastElement = currentContent.lastElementChild as HTMLElement | null
+            const lastElement = lastVisibleBlock(currentContent)
             const occupiedBottom = lastElement ? outerBlockBottom(lastElement) : contentTop
             const availableHeight = contentBottom - occupiedBottom
             if (samePaginationGroup(current.node.lastChild, next.node.firstChild)) {
               const splitGroup = paginationGroupSpans(entries, next, 0)
               const first = splitGroup[0]
               const remainder = splitGroup.filter(span => span.page.index >= next.index)
-              if (first?.page === current && first.from > 0
+              if (first?.page === current && current.node.children.slice(0, first.from).some(node => !isHiddenBlock(node))
+                && current.node.children.slice(first.from).some(node => !isHiddenBlock(node))
                 && !groupFits(remainder, current, currentContent, elements, availableHeight - 2)
                 && groupFits(splitGroup, next, nextContent, elements)) {
                 return movePageTailForward(pageIndex, entries, first.from)
               }
             }
-            if (availableHeight <= 2) return false
+            if (lastElement && availableHeight <= 2 && !isHiddenBlock(next.node.firstChild)) return false
 
             let index = 0
             let usedHeight = 0
             const heights: number[] = []
 
             for (const height of candidateHeights(currentContent, nextContent, current.node, next.node)) {
-              if (index >= next.node.childCount || usedHeight + height > availableHeight - 2) break
+              const mustKeepFirst = !lastElement && usedHeight === 0
+              if (index >= next.node.childCount || (height > 0 && !mustKeepFirst && usedHeight + height > availableHeight - 2)) break
 
               usedHeight += height
               heights.push(height)
@@ -849,20 +862,18 @@ const Pagination = Extension.create({
               contentElement.scrollTop = 0
             }
 
-            const lastElement =
-              contentElement.lastElementChild as HTMLElement | null
+            const lastElement = lastVisibleBlock(contentElement)
             const isOverflowing = Boolean(
               lastElement &&
                 outerBlockBottom(lastElement) >
                   contentBounds(contentElement).bottom + 1,
             )
 
-            if (isOverflowing) {
-              if (moveOverflowForward(pageIndex, entries, elements, contentElement)) {
-                return
-              }
-            } else if (backwardFlowPages.has(pageIndex)
-              || samePaginationGroup(current.node.lastChild, nextInSection(entries, pageIndex)?.node.firstChild ?? null)) {
+            if (isOverflowing && moveOverflowForward(pageIndex, entries, elements, contentElement)) return
+
+            const next = nextInSection(entries, pageIndex)
+            if (isHiddenBlock(next?.node.firstChild) || (!isOverflowing && (backwardFlowPages.has(pageIndex)
+              || samePaginationGroup(current.node.lastChild, next?.node.firstChild ?? null)))) {
               if (
                 removeEmptyNextPage(pageIndex, entries) ||
                 pullFirstBlockBackward(pageIndex, entries, elements)
@@ -876,7 +887,13 @@ const Pagination = Extension.create({
             if (dirtyPages.size > 0) requestRun()
           }
 
-          requestRun(...documentLayout(editorView.state.doc).pages.map(page => page.index))
+          const initialPages = documentLayout(editorView.state.doc).pages
+          for (const page of initialPages) {
+            if (!hiddenRunsOnPage(page.node).length) continue
+            backwardFlowPages.add(page.index)
+            if (page.localIndex > 0) backwardFlowPages.add(page.index - 1)
+          }
+          requestRun(...initialPages.map(page => page.index))
 
           return {
             update(view, previousState) {
@@ -1011,6 +1028,7 @@ const editor = useEditor({
     PaginatedDocument,
     DocumentSection,
     sectionControls((id) => openSectionRename(id)),
+    HiddenBlocks,
     Page,
     PaginationGroups,
     Pagination,
@@ -1032,6 +1050,8 @@ const editor = useEditor({
     },
   },
   onCreate: ({ editor: editorInstance }) => {
+    const visibleCaret = moveCaretOutOfHiddenBlock(editorInstance.state.tr)
+    if (visibleCaret) editorInstance.view.dispatch(visibleCaret)
     syncCurrentPage(editorInstance)
     syncSection(editorInstance)
     syncBlockIndent(editorInstance)
@@ -1716,6 +1736,7 @@ defineExpose({
       <main class="document-workspace">
         <EditorContent v-if="editor" :editor="editor" class="paginated-editor" />
         <WordPaginationGroupMarkers v-if="editor && showPaginationGroups" :editor="editor" />
+        <WordHiddenBlockMarkers v-if="editor" :editor="editor" />
         <WordComments v-if="editor" :editor="editor" @lane-change="commentLaneVisible = $event" />
         <WordComparison
           v-if="editor && showDocumentComparison"

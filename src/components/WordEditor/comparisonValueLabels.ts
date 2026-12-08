@@ -44,6 +44,7 @@ export const comparisonValueLabel = (detail: ChangeDetail, value: unknown): stri
   const key = detail.attribute
   if (key === 'textAlign') return horizontalAlignmentLabel(value) || '默认对齐'
   if (key === 'lineSpacing') return typeof value === 'number' ? `多倍行距 ${withUnit(value, '倍')}` : '单倍行距'
+  if (key === 'hidden') return value === true ? '隐藏' : '显示'
   if (key === 'paginationGroupId') {
     if (typeof value !== 'string') return '未组合'
     if (typeof detail.before === 'string' && typeof detail.after === 'string') {

@@ -1,6 +1,7 @@
 import type { Fragment, Node } from '@tiptap/pm/model'
 import { headingNumberType, isHeadingLevel } from './documentHeading'
 import { documentLayout } from './documentSections'
+import { isHiddenBlock } from './hiddenBlocks'
 
 type PageHeading = { offset: number; level: number; label: string }
 export type OutlineEntry = Omit<PageHeading, 'offset'> & { index: number; page: number }
@@ -12,6 +13,7 @@ const headingsInPage = (page: Node) => {
 
   const headings: PageHeading[] = []
   page.descendants((node, offset) => {
+    if (isHiddenBlock(node)) return false
     if (node.type.name !== 'heading') return !node.isTextblock
     const number = node.firstChild?.type.name === headingNumberType ? node.firstChild : null
     const text = node.textBetween(number?.nodeSize ?? 0, node.content.size, ' ', ' ').replace(/\s+/g, ' ').trim()

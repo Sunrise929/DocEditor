@@ -146,6 +146,10 @@
   overflow-wrap: anywhere;
 }
 
+[data-page-content] > [data-hidden-block] {
+  display: none;
+}
+
 [data-hanging-number] {
   position: relative;
 }

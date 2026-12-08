@@ -3,13 +3,14 @@ import type { Editor } from '@tiptap/core'
 import type { Fragment, Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
 import { documentLayout, documentPageElements } from './documentSections'
+import { isHiddenBlock } from './hiddenBlocks'
 import { paginationGroupSpans, readPaginationGroupId } from './paginationGroups'
 import { visibleDocumentPages } from './visibleDocumentPages'
 
 const props = defineProps<{ editor: Editor }>()
 const layer = useTemplateRef<HTMLElement>('layer')
 
-type PageRun = { id: string; from: number; to: number; firstOffset: number; lastOffset: number }
+type PageRun = { id: string; from: number; to: number; firstOffset: number | null; lastOffset: number | null }
 type Marker = {
   key: string
   group: string
@@ -40,12 +41,14 @@ const runsOnPage = (page: ProseMirrorNode) => {
   page.forEach((block, offset, index) => {
     const id = readPaginationGroupId(block)
     if (!id) return
+    const visibleOffset = isHiddenBlock(block) ? null : offset
     const previous = runs.at(-1)
     if (previous?.id === id && previous.to === index) {
       previous.to = index + 1
-      previous.lastOffset = offset
+      previous.firstOffset ??= visibleOffset
+      previous.lastOffset = visibleOffset ?? previous.lastOffset
     } else {
-      runs.push({ id, from: index, to: index + 1, firstOffset: offset, lastOffset: offset })
+      runs.push({ id, from: index, to: index + 1, firstOffset: visibleOffset, lastOffset: visibleOffset })
     }
   })
   pageRuns.set(page, runs)
@@ -90,6 +93,7 @@ const measure = () => {
     const bracketLeft = Math.max(bounds.left + 2, contentLeft - 14)
 
     for (const run of runs) {
+      if (run.firstOffset === null || run.lastOffset === null) continue
       const first = view.nodeDOM(page.pos + 1 + run.firstOffset)
       const last = view.nodeDOM(page.pos + 1 + run.lastOffset)
       if (!(first instanceof HTMLElement) || !(last instanceof HTMLElement)) continue

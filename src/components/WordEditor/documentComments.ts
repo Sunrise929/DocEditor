@@ -4,6 +4,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { forEachDocumentPage } from './documentSections'
+import { isHiddenBlock } from './hiddenBlocks'
 
 type TextRange = { from: number; to: number }
 type MovedRange = TextRange & { destination: number }
@@ -63,19 +64,24 @@ export const setContentWithComments: RawCommands['setContent'] = (content, optio
   return applied
 }
 
-const pageSpans = new WeakMap<ProseMirrorNode, CommentSpan[]>()
+type PageCommentSpan = CommentSpan & { visible: boolean }
+const pageSpans = new WeakMap<ProseMirrorNode, PageCommentSpan[]>()
 const readPageSpans = (page: ProseMirrorNode) => {
   const cached = pageSpans.get(page)
   if (cached) return cached
-  const spans: CommentSpan[] = []
-  page.descendants((node, from) => {
-    if (!node.isText) return
-    for (const mark of node.marks) {
-      const id: unknown = mark.attrs.threadId
-      if (mark.type.name === 'comment' && typeof id === 'string' && id) {
-        spans.push({ id, from, to: from + node.nodeSize })
+  const spans: PageCommentSpan[] = []
+  page.forEach((block, offset) => {
+    const visible = !isHiddenBlock(block)
+    block.descendants((node, localOffset) => {
+      if (!node.isText) return
+      const from = offset + 1 + localOffset
+      for (const mark of node.marks) {
+        const id: unknown = mark.attrs.threadId
+        if (mark.type.name === 'comment' && typeof id === 'string' && id) {
+          spans.push({ id, from, to: from + node.nodeSize, visible })
+        }
       }
-    }
+    })
   })
   pageSpans.set(page, spans)
   return spans
@@ -101,7 +107,7 @@ export const readCommentIndex = (doc: ProseMirrorNode) => {
       const ranges = index.spans.get(span.id)
       if (ranges) ranges.push({ from, to })
       else index.spans.set(span.id, [{ from, to }])
-      if (index.anchors.has(span.id)) continue
+      if (!span.visible || index.anchors.has(span.id)) continue
       const anchor = { id: span.id, pos: from, page: pageIndex }
       anchors.push(anchor)
       index.anchors.set(span.id, anchor)
