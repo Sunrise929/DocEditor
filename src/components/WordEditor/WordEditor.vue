@@ -68,6 +68,7 @@ import {
   type ColumnResizeTarget, type TableRulerContext,
 } from './tableRuler'
 import { readTableBorders, sameTableBorders, type TableBorders } from './tableBorders'
+import { MAX_TABLE_NAME_LENGTH, countTableNameCharacters, readTableProperties, type TableProperties } from './tableProperties'
 import {
   cutWholeTable, pasteWholeTable, readTableClipboard, tableClipboard, tablePasteLocation,
   writeTableClipboard, type TableClipboardAction,
@@ -1416,6 +1417,29 @@ const prepareTableBorders = () => {
   }
 }
 
+const prepareTableProperties = () => {
+  const instance = editor.value
+  const table = instance && tableAtSelection(instance.state.selection)
+  if (!instance || !table) return
+
+  const position = table.start - 1
+  const { node } = table
+  return {
+    initial: readTableProperties(node.attrs),
+    apply(draft: TableProperties) {
+      if (instance.isDestroyed || instance.state.doc.nodeAt(position) !== node) return false
+      if (countTableNameCharacters(draft.tableName) > MAX_TABLE_NAME_LENGTH) return false
+      const properties = readTableProperties(draft)
+      const tr = closeHistory(instance.state.tr)
+      for (const key of Object.keys(properties) as (keyof TableProperties)[]) {
+        if (node.attrs[key] !== properties[key]) tr.setNodeAttribute(position, key, properties[key])
+      }
+      if (tr.docChanged) instance.view.dispatch(tr)
+      return true
+    },
+  }
+}
+
 const setTableCellLine = (line: CellLine | null) => {
   const instance = editor.value
   if (!instance) return
@@ -1740,7 +1764,7 @@ defineExpose({
   getJSON, replaceDocument, undo, redo, runSectionAction, setBlockStyle, setBlockFontSize, setParagraphAlignment, toggleInlineFormat,
   prepareParagraphProperties, toggleCurrentPageStartElement,
   setCurrentPageOrientation, setCurrentPageMargins, insertTable,
-  toggleTableNumbered, prepareTableBorders, prepareTableColumnSettings, alignTableCells, setTableCellLine,
+  toggleTableNumbered, prepareTableBorders, prepareTableProperties, prepareTableColumnSettings, alignTableCells, setTableCellLine,
   prepareTableSplit, mergeAdjacentTable, runTableClipboardAction, focusEditor, readSectionForRename, renameSection,
 })
 </script>

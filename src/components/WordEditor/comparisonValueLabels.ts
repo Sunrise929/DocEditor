@@ -4,6 +4,7 @@ import { cellLineLabels, readCellLine } from './cellLines'
 import { blockStyleOptions } from './documentHeading'
 import type { ChangeDetail } from './documentComparison'
 import { readTableBorders, tableBorderEdges, type TableBorderLine } from './tableBorders'
+import { tableReportTypeOptions, tableYearOptions } from './tableProperties'
 
 const markLabels: Record<string, string> = {
   bold: '加粗', italic: '斜体', underline: '下划线', strike: '删除线', superscript: '上标',
@@ -60,6 +61,8 @@ export const comparisonValueLabel = (detail: ChangeDetail, value: unknown): stri
   if (value === undefined || value === null) return '未设置'
   if (!key && typeof value === 'string') return value
   if (key === 'orientation') return value === 'landscape' ? '横向' : '纵向'
+  if (key === 'year') return tableYearOptions.find(option => option.value === value)?.label ?? '未设置'
+  if (key === 'reportType') return tableReportTypeOptions.find(option => option.value === value)?.label ?? '未设置'
   if (key === 'level' && detail.nodeType === 'heading' && typeof value === 'number') {
     return comparisonBlockStyleLabel(value)
   }
@@ -78,7 +81,9 @@ export const comparisonValueLabel = (detail: ChangeDetail, value: unknown): stri
   }
   if (key && typeof value === 'number' && Number.isFinite(value)) return numberValue(value, key)
   if (typeof value === 'boolean') return value ? '启用' : '关闭'
-  if (typeof value === 'string' && ['name', 'prefix', 'suffix', 'wrapper', 'language'].includes(key ?? '')) {
+  if (typeof value === 'string' && [
+    'name', 'prefix', 'suffix', 'wrapper', 'language', 'tableName', 'tableNameEn', 'caseviewTableName', 'referenceNo',
+  ].includes(key ?? '')) {
     return value || '无'
   }
   return value === detail.before ? '原设置' : '新设置'

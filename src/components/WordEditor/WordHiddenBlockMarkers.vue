@@ -9,6 +9,7 @@ import { onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue'
 import { documentLayout, documentPageElements } from './documentSections'
 import { connectedHiddenRuns, hiddenRunsOnPage, setBlocksHidden, type HiddenBlockTarget } from './hiddenBlocks'
 import { readPaginationGroupId } from './paginationGroups'
+import { readTableProperties } from './tableProperties'
 import { visibleDocumentPages } from './visibleDocumentPages'
 
 const props = defineProps<{ editor: Editor }>()
@@ -86,11 +87,17 @@ const onTransaction = () => {
 
 const isOpen = (marker: RecoveryMarker) => marker.blocks.some(block => block.node === activeBlock.value)
 const label = (marker: RecoveryMarker) => `已隐藏 ${marker.blocks.length} 项`
-const typeLabel = (node: Node) => node.type.name === 'table' ? '表格' : node.type.name === 'heading' ? '标题' : '段落'
+const blockLabel = (node: Node) => {
+  if (node.type.name === 'table') {
+    const { tableName, tableNameEn } = readTableProperties(node.attrs)
+    return tableName.trim() || tableNameEn.trim() || '表格'
+  }
+  return node.type.name === 'heading' ? '标题' : '段落'
+}
 const summary = (node: Node) => {
   if (node.type.name === 'table') return `${node.childCount} 行 ${TableMap.get(node).width} 列`
   const text = node.textBetween(0, node.content.size, ' ', ' ').replace(/\s+/g, ' ').trim()
-  return text.length > 70 ? text.slice(0, 70) + '…' : text || '空' + typeLabel(node)
+  return text.length > 70 ? text.slice(0, 70) + '…' : text || '空' + blockLabel(node)
 }
 
 const toggle = (marker: RecoveryMarker) => {
@@ -188,10 +195,10 @@ onBeforeUnmount(() => {
         >
           <div v-for="block in marker.blocks" :key="block.pos" class="word-hidden-block-row">
             <div class="word-hidden-block-description">
-              <strong>{{ typeLabel(block.node) }}</strong>
+              <strong>{{ blockLabel(block.node) }}</strong>
               <span>{{ summary(block.node) }}</span>
             </div>
-            <ElButton size="small" :aria-label="'恢复' + typeLabel(block.node)" @click="restore(block, marker)">恢复</ElButton>
+            <ElButton size="small" :aria-label="'恢复' + blockLabel(block.node)" @click="restore(block, marker)">恢复</ElButton>
           </div>
         </section>
       </ElPopover>
@@ -260,12 +267,12 @@ onBeforeUnmount(() => {
 .word-hidden-block-description {
   display: grid;
   gap: 2px;
+  overflow-wrap: anywhere;
 }
 
 .word-hidden-block-description span {
   color: #627087;
   font-size: 12px;
-  overflow-wrap: anywhere;
 }
 
 @media print {

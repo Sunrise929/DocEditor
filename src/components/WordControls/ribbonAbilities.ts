@@ -3,7 +3,7 @@ import type { ControlLabelPlacement } from './controlLabelPlacement'
 import {
   BlockStyleControl, FontSizeControl, BoldButton, ItalicButton, UnderlineButton, SuperscriptButton, SubscriptButton,
   ParagraphAlignLeftButton, ParagraphAlignCenterButton, ParagraphAlignRightButton, ParagraphAlignJustifyButton,
-  InsertTableButton, NumberedTableButton, TableColumnSettingsButton, TableBordersButton,
+  InsertTableButton, NumberedTableButton, TableColumnSettingsButton, TableBordersButton, TablePropertiesButton,
   SplitTableButton, MergeTableButton, CopyTableButton, CutTableButton, PasteTableButton,
   CellAlignTopLeftButton, CellAlignTopCenterButton, CellAlignTopRightButton,
   CellAlignMiddleLeftButton, CellAlignMiddleCenterButton, CellAlignMiddleRightButton,
@@ -39,6 +39,7 @@ export const ribbonAbilities = [
   { id: 'align-justify', label: '两端对齐', component: ParagraphAlignJustifyButton },
   { id: 'paragraph-properties', label: '段落属性', component: ParagraphPropertiesButton },
   { id: 'insert-table', label: '插入表格', component: InsertTableButton },
+  { id: 'table-properties', label: '表格属性', component: TablePropertiesButton },
   { id: 'numbered-table', label: '序号表', component: NumberedTableButton },
   { id: 'table-columns', label: '列宽与缩进', component: TableColumnSettingsButton },
   { id: 'table-borders', label: '表格边框', component: TableBordersButton },

@@ -3,6 +3,7 @@ import { TableMap } from '@tiptap/pm/tables'
 import { diffArrays } from 'diff'
 import { comparisonBlockStyleLabel, describeComparisonMarks } from './comparisonValueLabels'
 import { cellAlignmentLabel } from './alignmentLabels'
+import { tablePropertyLabels } from './tableProperties'
 
 export type ChangeKind = 'insert' | 'delete' | 'edit' | 'format' | 'move'
 export type ChangeAnchor = { from: number; to: number; inline?: boolean }
@@ -71,6 +72,7 @@ const attributeLabels: Record<string, string> = {
   paginationGroupId: '组合',
   hidden: '显示状态',
   pageStartElement: '页首节点',
+  ...tablePropertyLabels,
 }
 
 const nodeLabel = (node: Node) => nodeLabels[node.type.name] ?? node.type.name

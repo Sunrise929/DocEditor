@@ -14,6 +14,7 @@ import {
   COLUMN_WIDTH_TOLERANCE, MIN_SUBJECT_WIDTH, setTableColumnWidths, subjectWidthForLayout, tableSubjectIndex, tableWidthCm,
 } from './tableColumnLayout'
 import { defaultTableBorders, parseTableBorders, readTableBorders, tableBorderCss, tableBorderPlugin } from './tableBorders'
+import { tablePropertyAttributes } from './tableProperties'
 
 export const MIN_TABLE_COLUMN_WIDTH = 18
 
@@ -195,6 +196,7 @@ export const DocumentTable = Table.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      ...tablePropertyAttributes,
       borders: {
         default: defaultTableBorders,
         parseHTML: element => parseTableBorders(element.getAttribute('data-table-borders')),
