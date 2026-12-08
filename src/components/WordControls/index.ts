@@ -12,13 +12,14 @@ import TableColumnSettingsButton from './TableColumnSettingsButton.vue'
 import DocumentComparisonButton from './DocumentComparisonButton.vue'
 import HeadingNumberHighlightButton from './HeadingNumberHighlightButton.vue'
 import ParagraphMarksToggleButton from './ParagraphMarksToggleButton.vue'
+import PaginationGroupsToggleButton from './PaginationGroupsToggleButton.vue'
 import ParagraphPropertiesButton from './ParagraphPropertiesButton.vue'
 
 export {
   BlockStyleControl, FontSizeControl, RulerToggleButton, PageMarginsButton, PageOrientationButton,
   SectionMenuButton, InsertTableButton, MergeTableButton, SplitTableButton, TableBordersButton,
   TableColumnSettingsButton, DocumentComparisonButton, HeadingNumberHighlightButton, ParagraphMarksToggleButton,
-  ParagraphPropertiesButton,
+  PaginationGroupsToggleButton, ParagraphPropertiesButton,
 }
 export * from './inlineFormatButtons'
 export * from './paragraphAlignmentButtons'

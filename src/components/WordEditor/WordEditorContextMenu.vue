@@ -14,11 +14,13 @@ import { tableCellCommands, type TableCellAction } from './documentTable'
 import { cellAtPosition, distributeSelectedColumns } from './tableRuler'
 import { readTableHeaderRows, toggleTableHeaderRows } from './tableHeaderRows'
 import { readRowSwapOptions, swapSelectedRows, type RowSwapDirection } from './tableRowSwap'
+import { readPaginationGroupSelection, setPaginationGroup, type PaginationGroupSelection } from './paginationGroups'
+import { paginationHistoryKey } from './paginationReflow'
 
 const props = defineProps<{ editor: Editor }>()
 
 const commands = { table: deleteTable, row: deleteRow, column: deleteColumn, distribute: distributeSelectedColumns, ...tableCellCommands }
-type Action = keyof typeof commands | 'header' | 'comment'
+type Action = keyof typeof commands | 'header' | 'comment' | 'bindPagination' | 'unbindPagination'
 type TableMenuSelection = {
   kind: 'table'
   doc: ProseMirrorNode
@@ -30,8 +32,8 @@ type TableMenuSelection = {
   canDistribute: boolean
   rowSwap: ReturnType<typeof readRowSwapOptions>
 }
-type TextMenuSelection = { kind: 'text'; doc: ProseMirrorNode; selection: TextSelection }
-type MenuSelection = TableMenuSelection | TextMenuSelection
+type TextMenuSelection = { kind: 'text'; doc: ProseMirrorNode; selection: TextSelection; canComment: boolean }
+type MenuSelection = (TableMenuSelection | TextMenuSelection) & { pagination?: PaginationGroupSelection | null }
 
 const labels: Record<Action, string> = {
   table: '删除表格',
@@ -42,6 +44,8 @@ const labels: Record<Action, string> = {
   distribute: '均分列',
   header: '设置表头',
   comment: '新建批注',
+  bindPagination: '组合',
+  unbindPagination: '取消组合',
 }
 
 const active = shallowRef<MenuSelection | null>(null)
@@ -51,13 +55,18 @@ const tableTarget = computed(() => active.value?.kind === 'table' ? active.value
 const actions = computed<Action[]>(() => {
   const target = active.value
   if (!target) return []
-  if (target.kind === 'text') return ['comment']
   const items: Action[] = []
-  if (target.cellAction) items.push(target.cellAction)
-  if (target.canDistribute) items.push('distribute')
-  items.push('header')
-  if (target.allRows && target.allColumns) items.push('table')
-  else items.push('row', 'column')
+  if (target.kind === 'text') {
+    if (target.canComment) items.push('comment')
+  } else {
+    if (target.cellAction) items.push(target.cellAction)
+    if (target.canDistribute) items.push('distribute')
+    items.push('header')
+    if (target.allRows && target.allColumns) items.push('table')
+    else items.push('row', 'column')
+  }
+  if (target.pagination?.canBind) items.push('bindPagination')
+  if (target.pagination?.canUnbind) items.push('unbindPagination')
   return items
 })
 
@@ -118,11 +127,18 @@ const readContextTarget = (event: MouseEvent): MenuSelection | null => {
   if (!(event.target instanceof Element)) return null
 
   if (selection instanceof TextSelection) {
-    if (!canStartComment(state) || readCommentView(state).draft) return null
-    const block = event.target.closest('p, [data-heading-level]')
-    if (!block || !view.dom.contains(block) || !textSelectionContainsPoint(view, block, selection, event)) return null
+    if (selection.empty) return null
+    const canComment = canStartComment(state) && !readCommentView(state).draft
+    const pagination = readPaginationGroupSelection(state.doc, selection.from, selection.to)
+    if (!canComment && !pagination?.canBind && !pagination?.canUnbind) return null
 
-    return { kind: 'text', doc: state.doc, selection }
+    const block = event.target.closest('p, [data-heading-level]')
+    const selectedText = block && view.dom.contains(block) && textSelectionContainsPoint(view, block, selection, event)
+    const targetElement = event.target
+    const selectedTable = targetElement.closest('[data-document-table]') && pagination?.blocks.some(({ page, index, pos }) =>
+      page.node.child(index).type.name === 'table' && view.nodeDOM(pos)?.contains(targetElement))
+    if (!selectedText && !selectedTable) return null
+    return { kind: 'text', doc: state.doc, selection, canComment, pagination }
   }
 
   if (!(selection instanceof CellSelection)) return null
@@ -146,12 +162,19 @@ const readContextTarget = (event: MouseEvent): MenuSelection | null => {
   }
   if (tableCellCommands.merge(state)) target.cellAction = 'merge'
   else if (tableCellCommands.split(state)) target.cellAction = 'split'
-  return target
+  const tablePos = rect.tableStart - 1
+  const pagination = target.allRows && target.allColumns
+    ? readPaginationGroupSelection(state.doc, tablePos, tablePos + rect.table.nodeSize)
+    : null
+  return { ...target, pagination }
 }
 
 const onContextMenu = async (event: MouseEvent) => {
   const target = readContextTarget(event)
-  if (!target) return
+  if (!target) {
+    dismiss()
+    return
+  }
 
   event.preventDefault()
   position.value = { left: event.clientX, top: event.clientY }
@@ -177,6 +200,16 @@ const execute = (action: Action) => {
   const target = active.value
   dismiss()
   if (!target || !matchesSelection(target)) return
+  if (action === 'bindPagination' || action === 'unbindPagination') {
+    if (!target.pagination) return
+    const { state, view } = props.editor
+    const transaction = setPaginationGroup(state.tr, target.pagination, action === 'bindPagination')
+    if (transaction.docChanged) {
+      view.dispatch(closeHistory(transaction).setMeta(paginationHistoryKey, true))
+    }
+    view.focus()
+    return
+  }
   if (action === 'comment') {
     if (target.kind === 'text') startCommentDraft(props.editor)
     return
@@ -292,6 +325,12 @@ onBeforeUnmount(() => {
           :class="'is-' + action"
           aria-hidden="true"
         />
+        <span
+          v-else-if="action === 'bindPagination' || action === 'unbindPagination'"
+          class="word-pagination-group-icon"
+          :class="{ 'is-separated': action === 'unbindPagination' }"
+          aria-hidden="true"
+        />
         <span v-else class="word-table-delete-icon" :class="'is-' + action" aria-hidden="true">
           <span v-for="cell in 9" :key="cell" />
         </span>
@@ -360,6 +399,31 @@ onBeforeUnmount(() => {
   flex: none;
   width: 18px;
   height: 18px;
+}
+
+.word-pagination-group-icon {
+  display: grid;
+  width: 16px;
+  padding: 0 2px;
+  color: #697282;
+}
+
+.word-pagination-group-icon::before,
+.word-pagination-group-icon::after {
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  content: "";
+}
+
+.word-pagination-group-icon:not(.is-separated)::before {
+  border-bottom: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.word-pagination-group-icon.is-separated {
+  gap: 3px;
 }
 
 .word-table-row-swap {

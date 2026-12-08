@@ -68,6 +68,7 @@ const attributeLabels: Record<string, string> = {
   indentRight: '右缩进', firstLineOffset: '特殊缩进', lineSpacing: '行距', colwidth: '列宽', widthCm: '序号宽度',
   colspan: '横跨列数', rowspan: '纵跨行数', height: '高度',
   borders: '边框', isNumbered: '序号表', isHeader: '表头', cellLine: '单元格划线',
+  paginationGroupId: '组合',
 }
 
 const nodeLabel = (node: Node) => nodeLabels[node.type.name] ?? node.type.name

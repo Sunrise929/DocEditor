@@ -30,6 +30,7 @@ const syncFontSize = (size: number | null, available: boolean) => {
         :show-document-comparison="state.showDocumentComparison"
         :highlight-heading-numbers="state.highlightHeadingNumbers"
         :show-paragraph-marks="state.showParagraphMarks"
+        :show-pagination-groups="state.showPaginationGroups"
         :ribbon-panel-pinned="ribbonPanelPinned"
         @section-change="state.section = $event"
         @block-style-change="state.blockStyle = $event"

@@ -11,7 +11,7 @@ import {
   CellLowerLineButton, CellUpperLineButton, CellDashedLineButton, CellDashSolidLineButton,
   CellDiagonalLineButton, CellDoubleLineButton, RemoveCellLineButton, ToggleGridlinesButton,
   RulerToggleButton, PageMarginsButton, PageOrientationButton, SectionMenuButton, DocumentComparisonButton,
-  HeadingNumberHighlightButton, ParagraphMarksToggleButton, ParagraphPropertiesButton,
+  HeadingNumberHighlightButton, ParagraphMarksToggleButton, PaginationGroupsToggleButton, ParagraphPropertiesButton,
 } from './index'
 
 type RibbonAbilityConfig = {
@@ -71,6 +71,7 @@ export const ribbonAbilities = [
   { id: 'document-comparison', label: '变动比对', component: DocumentComparisonButton },
   { id: 'highlight-heading-numbers', label: '高亮标题序号', component: HeadingNumberHighlightButton },
   { id: 'paragraph-marks', label: '显示/隐藏段落标记', component: ParagraphMarksToggleButton },
+  { id: 'pagination-groups', label: '显示/隐藏组合', component: PaginationGroupsToggleButton },
 ] as const satisfies readonly RibbonAbilityConfig[]
 
 export type RibbonAbilityId = (typeof ribbonAbilities)[number]['id']
