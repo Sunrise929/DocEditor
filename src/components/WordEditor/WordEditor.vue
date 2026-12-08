@@ -8,7 +8,7 @@ import { TableKit } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
 import { closeHistory } from '@tiptap/pm/history'
 import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { Plugin, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
+import { NodeSelection, Plugin, Selection, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { CellSelection } from '@tiptap/pm/tables'
 import { canJoin } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
@@ -19,7 +19,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import WordComments from './WordComments.vue'
 import WordComparison from './WordComparison.vue'
 import WordDocumentOutline from './WordDocumentOutline.vue'
-import WordPaginationGroupMarkers from './WordPaginationGroupMarkers.vue'
+import WordPaginationMarkers from './WordPaginationMarkers.vue'
 import WordHiddenBlockMarkers from './WordHiddenBlockMarkers.vue'
 import WordRulers from '../WordRulers/WordRulers.vue'
 import WordEditorContextMenu from './WordEditorContextMenu.vue'
@@ -51,6 +51,7 @@ import { HiddenBlocks, hiddenRunsOnPage, isHiddenBlock, moveCaretOutOfHiddenBloc
 import { readLocalDocument } from './localDocument'
 import { finishNumberEditing } from './numberMarkerView'
 import { ParagraphEndMarkers } from './paragraphEndMarkers'
+import { PageStartElements, pageStartBoundaries, pageStartSelection, togglePageStartElement } from './pageStartElements'
 import { paginationHistoryKey, paginationReflowKey } from './paginationReflow'
 import { PaginationGroups, paginationGroupSpans, samePaginationGroup, type PaginationBlockSpan } from './paginationGroups'
 import {
@@ -88,6 +89,7 @@ const emit = defineEmits<{
   sectionChange: [status: SectionStatus]
   blockStyleChange: [style: DocumentBlockStyle | null]
   paragraphAlignmentChange: [state: ParagraphAlignmentState]
+  pageStartElementChange: [active: boolean | null]
   blockFontSizeChange: [size: number | null, available: boolean]
   inlineFormatsChange: [formats: InlineFormatState]
   pageOrientationChange: [orientation: PageOrientation]
@@ -124,6 +126,7 @@ const props = withDefaults(defineProps<{
 type MarginKey = keyof PageMargins
 
 const sectionStatus = ref<SectionStatus>({ number: 1, name: '', total: 1, canSplit: true })
+let currentPageStartElement: boolean | null = null
 const sectionRenameDialog = ref<InstanceType<typeof SectionRenameDialog> | null>(null)
 const currentPageNumber = ref(1)
 const currentPageMargins = ref<PageMargins>({ ...DEFAULT_PAGE_MARGINS })
@@ -133,6 +136,13 @@ const documentWidth = ref(currentPageDimensions.value.width)
 const commentLaneVisible = ref(false)
 const paginationPending = ref(false)
 const isPaginationPending = () => paginationPending.value
+const syncPageStartElement = ({ state }: Editor) => {
+  const active = pageStartSelection(state.selection)?.active ?? null
+  if (currentPageStartElement !== active) {
+    currentPageStartElement = active
+    emit('pageStartElementChange', active)
+  }
+}
 let layoutDoc: ProseMirrorNode | undefined
 let pageOrientations: PageOrientation[] = []
 const paragraphIndent = ref<ParagraphIndent | null>(null)
@@ -653,6 +663,11 @@ const Pagination = Extension.create({
             const inside = (position: number) => position >= from && position < to
             const map = (position: number) =>
               inside(position) ? destination + position - from : transaction.mapping.map(position)
+            if (selection instanceof NodeSelection && inside(selection.from)) {
+              transaction.setSelection(NodeSelection.create(transaction.doc, map(selection.from)))
+              if (editorView.hasFocus()) transaction.scrollIntoView()
+              return
+            }
             if (selection instanceof CellSelection && inside(selection.$anchorCell.pos) && inside(selection.$headCell.pos)) {
               transaction.setSelection(CellSelection.create(transaction.doc, map(selection.$anchorCell.pos), map(selection.$headCell.pos)))
               if (editorView.hasFocus()) transaction.scrollIntoView()
@@ -727,6 +742,7 @@ const Pagination = Extension.create({
 
           const moveOverflowForward = (
             pageIndex: number, entries: PageEntry[], elements: ArrayLike<HTMLElement>, contentElement: HTMLElement,
+            pageStartFrom: number | undefined,
           ) => {
             const current = entries[pageIndex]
             if (!current || current.node.childCount <= 1) return false
@@ -740,6 +756,9 @@ const Pagination = Extension.create({
 
             // Leave the first block on a page when it is itself taller than the page.
             let movingFrom = overflow === first ? blocks.findIndex((element, index) => index > first && visible(element)) : overflow
+            if (pageStartFrom !== undefined && (movingFrom < 0 || pageStartFrom <= movingFrom)) {
+              return movePageTailForward(pageIndex, entries, pageStartFrom)
+            }
             if (movingFrom < 0) return false
             if (samePaginationGroup(current.node.maybeChild(movingFrom - 1), current.node.maybeChild(movingFrom))) {
               const group = paginationGroupSpans(entries, current, movingFrom)
@@ -757,6 +776,7 @@ const Pagination = Extension.create({
             pageIndex: number,
             entries: PageEntry[],
             elements: ArrayLike<HTMLElement>,
+            boundaries: ReturnType<typeof pageStartBoundaries>,
           ) => {
             const current = entries[pageIndex]
             const next = nextInSection(entries, pageIndex)
@@ -773,6 +793,14 @@ const Pagination = Extension.create({
             const lastElement = lastVisibleBlock(currentContent)
             const occupiedBottom = lastElement ? outerBlockBottom(lastElement) : contentTop
             const availableHeight = contentBottom - occupiedBottom
+            const nextBoundaries = boundaries.get(next.index)
+            const firstBoundary = nextBoundaries?.[0]
+            // A break at the first visible block can move back when the preceding page becomes empty.
+            const skipFirstBoundary = !lastElement && firstBoundary
+              && next.node.children.findIndex(node => !isHiddenBlock(node)) === firstBoundary.firstVisible
+            const scanTo = nextBoundaries?.[skipFirstBoundary ? 1 : 0]?.from ?? next.node.childCount
+            if (scanTo === 0) return false
+
             if (samePaginationGroup(current.node.lastChild, next.node.firstChild)) {
               const splitGroup = paginationGroupSpans(entries, next, 0)
               const first = splitGroup[0]
@@ -790,9 +818,9 @@ const Pagination = Extension.create({
             let usedHeight = 0
             const heights: number[] = []
 
-            for (const height of candidateHeights(currentContent, nextContent, current.node, next.node)) {
+            for (const height of candidateHeights(currentContent, nextContent, current.node, next.node, 0, scanTo)) {
               const mustKeepFirst = !lastElement && usedHeight === 0
-              if (index >= next.node.childCount || (height > 0 && !mustKeepFirst && usedHeight + height > availableHeight - 2)) break
+              if (index >= scanTo || (height > 0 && !mustKeepFirst && usedHeight + height > availableHeight - 2)) break
 
               usedHeight += height
               heights.push(height)
@@ -806,7 +834,7 @@ const Pagination = Extension.create({
             if (chosenSpan && last && (chosenSpan.to > index || last.page !== next)) {
               const before = heights.slice(0, chosenSpan.from).reduce((sum, height) => sum + height, 0)
               const remainder = group.filter(span => span.page.index >= next.index)
-              if (!groupFits(remainder, current, currentContent, elements, availableHeight - before - 2)
+              if (lastElement && !groupFits(remainder, current, currentContent, elements, availableHeight - before - 2)
                 && (groupFits(group, next, nextContent, elements) || groupFits(group, current, currentContent, elements))) {
                 index = chosenSpan.from
               }
@@ -838,7 +866,8 @@ const Pagination = Extension.create({
             const pageIndex = Math.min(...dirtyPages)
             dirtyPages.delete(pageIndex)
 
-            const entries = documentLayout(editorView.state.doc).pages
+            const { doc } = editorView.state
+            const entries = documentLayout(doc).pages
             const elements = documentPageElements(editorView.dom)
             const current = entries[pageIndex]
             const contentElement = elements[pageIndex]?.querySelector<HTMLElement>(
@@ -869,14 +898,18 @@ const Pagination = Extension.create({
                   contentBounds(contentElement).bottom + 1,
             )
 
-            if (isOverflowing && moveOverflowForward(pageIndex, entries, elements, contentElement)) return
+            const boundaries = pageStartBoundaries(doc)
+            const firstVisible = boundaries.has(pageIndex) ? current.node.children.findIndex(node => !isHiddenBlock(node)) : -1
+            const pageStartFrom = boundaries.get(pageIndex)?.find(boundary => boundary.firstVisible > firstVisible)?.from
+            if (isOverflowing && moveOverflowForward(pageIndex, entries, elements, contentElement, pageStartFrom)) return
+            if (pageStartFrom !== undefined && movePageTailForward(pageIndex, entries, pageStartFrom)) return
 
             const next = nextInSection(entries, pageIndex)
             if (isHiddenBlock(next?.node.firstChild) || (!isOverflowing && (backwardFlowPages.has(pageIndex)
               || samePaginationGroup(current.node.lastChild, next?.node.firstChild ?? null)))) {
               if (
                 removeEmptyNextPage(pageIndex, entries) ||
-                pullFirstBlockBackward(pageIndex, entries, elements)
+                pullFirstBlockBackward(pageIndex, entries, elements, boundaries)
               ) {
                 return
               }
@@ -887,9 +920,11 @@ const Pagination = Extension.create({
             if (dirtyPages.size > 0) requestRun()
           }
 
-          const initialPages = documentLayout(editorView.state.doc).pages
+          const initialDoc = editorView.state.doc
+          const initialPages = documentLayout(initialDoc).pages
+          const initialStarts = pageStartBoundaries(initialDoc)
           for (const page of initialPages) {
-            if (!hiddenRunsOnPage(page.node).length) continue
+            if (!hiddenRunsOnPage(page.node).length && !initialStarts.has(page.index)) continue
             backwardFlowPages.add(page.index)
             if (page.localIndex > 0) backwardFlowPages.add(page.index - 1)
           }
@@ -930,6 +965,10 @@ const Pagination = Extension.create({
                     if (first) {
                       dirtyPages.add(first.page.index)
                       backwardFlowPages.add(first.page.index)
+                      if (first.page.localIndex > 0) {
+                        dirtyPages.add(first.page.index - 1)
+                        backwardFlowPages.add(first.page.index - 1)
+                      }
                     }
                   }
                 }
@@ -1029,6 +1068,7 @@ const editor = useEditor({
     DocumentSection,
     sectionControls((id) => openSectionRename(id)),
     HiddenBlocks,
+    PageStartElements,
     Page,
     PaginationGroups,
     Pagination,
@@ -1056,6 +1096,7 @@ const editor = useEditor({
     syncSection(editorInstance)
     syncBlockIndent(editorInstance)
     syncBlockStyle(editorInstance)
+    syncPageStartElement(editorInstance)
     syncInlineFormats(editorInstance)
     syncTableTools(editorInstance)
   },
@@ -1064,6 +1105,7 @@ const editor = useEditor({
     syncSection(editorInstance)
     syncBlockIndent(editorInstance)
     syncBlockStyle(editorInstance)
+    syncPageStartElement(editorInstance)
     syncInlineFormats(editorInstance)
     syncTableTools(editorInstance)
   },
@@ -1141,6 +1183,7 @@ const setBlockStyle = (style: DocumentBlockStyle) => {
 
   if (target !== block.type || (style !== 'paragraph' && block.attrs.level !== style)) {
     const formatting = {
+      ...block.attrs,
       ...readParagraphIndent(block),
       fontSize: parseFontSize(block.attrs.fontSize),
       textAlign: block.attrs.textAlign,
@@ -1689,9 +1732,13 @@ const toggleInlineFormat = (format: InlineFormat) => {
   instance.chain().focus()[inlineFormatCommands[format]]().run()
 }
 
+const toggleCurrentPageStartElement = () => {
+  if (editor.value) togglePageStartElement(editor.value)
+}
+
 defineExpose({
   getJSON, replaceDocument, undo, redo, runSectionAction, setBlockStyle, setBlockFontSize, setParagraphAlignment, toggleInlineFormat,
-  prepareParagraphProperties,
+  prepareParagraphProperties, toggleCurrentPageStartElement,
   setCurrentPageOrientation, setCurrentPageMargins, insertTable,
   toggleTableNumbered, prepareTableBorders, prepareTableColumnSettings, alignTableCells, setTableCellLine,
   prepareTableSplit, mergeAdjacentTable, runTableClipboardAction, focusEditor, readSectionForRename, renameSection,
@@ -1735,7 +1782,7 @@ defineExpose({
 
       <main class="document-workspace">
         <EditorContent v-if="editor" :editor="editor" class="paginated-editor" />
-        <WordPaginationGroupMarkers v-if="editor && showPaginationGroups" :editor="editor" />
+        <WordPaginationMarkers v-if="editor" :editor="editor" :show-groups="showPaginationGroups" />
         <WordHiddenBlockMarkers v-if="editor" :editor="editor" />
         <WordComments v-if="editor" :editor="editor" @lane-change="commentLaneVisible = $event" />
         <WordComparison

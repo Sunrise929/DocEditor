@@ -35,6 +35,7 @@ const syncFontSize = (size: number | null, available: boolean) => {
         @section-change="state.section = $event"
         @block-style-change="state.blockStyle = $event"
         @paragraph-alignment-change="state.paragraphAlignment = $event"
+        @page-start-element-change="state.pageStartElement = $event"
         @block-font-size-change="syncFontSize"
         @inline-formats-change="state.inlineFormats = $event"
         @page-orientation-change="state.pageOrientation = $event"

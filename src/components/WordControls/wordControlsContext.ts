@@ -20,6 +20,7 @@ export const provideWordControls = (editor: ShallowRef<WordEditorApi | null>) =>
     highlightHeadingNumbers: false,
     showParagraphMarks: true,
     showPaginationGroups: true,
+    pageStartElement: null as boolean | null,
     blockStyle: 'paragraph' as DocumentBlockStyle | null,
     paragraphAlignment: { available: true, alignment: defaultParagraphAlignment } as ParagraphAlignmentState,
     fontSize: null as number | null,

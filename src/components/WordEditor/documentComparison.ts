@@ -70,6 +70,7 @@ const attributeLabels: Record<string, string> = {
   borders: '边框', isNumbered: '序号表', isHeader: '表头', cellLine: '单元格划线',
   paginationGroupId: '组合',
   hidden: '显示状态',
+  pageStartElement: '页首节点',
 }
 
 const nodeLabel = (node: Node) => nodeLabels[node.type.name] ?? node.type.name

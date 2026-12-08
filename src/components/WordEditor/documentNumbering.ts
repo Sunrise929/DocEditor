@@ -509,7 +509,8 @@ export const DocumentNumbering = Extension.create({
         const nextNumbering: Numbering = { ...numberStyle(numbering), listId, level, label, prefix, continueAfter: true }
         if (startAt !== undefined) nextNumbering.startAt = startAt
         if (!canSplit(tr.doc, pos, 1)) return false
-        tr.split(pos)
+        const nextAttrs = { ...block.attrs, pageStartElement: false }
+        tr.split(pos, 1, [{ type: block.type, attrs: nextAttrs }])
         const nextPosition = pos + 1
         if (!tr.doc.nodeAt(nextPosition)) return false
         setNumbering(tr, nextPosition, nextNumbering)

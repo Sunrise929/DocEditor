@@ -61,7 +61,9 @@ export type TableSplit = Exclude<ReturnType<typeof planTableSplit>, string>
 
 export const splitTable = (state: EditorState, plan: TableSplit, copyHeaders: boolean) => {
   const { boundary, headers, table } = plan
-  const tr = state.tr.split(boundary)
+  const tr = state.tr.split(boundary, 1, [{
+    type: table.node.type, attrs: { ...table.node.attrs, pageStartElement: false },
+  }])
   if (copyHeaders) tr.insert(boundary + 2, headers)
   tr.insert(boundary + 1, state.schema.nodes.paragraph!.create())
   return tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map(table.caret))))
